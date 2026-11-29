@@ -1,59 +1,89 @@
 {
-  "_comment": "HUMAN-OWNED. Planted bugs used to measure detection (TPR). Each entry is switched on in the demo AUT with FAULT=<id>. For a real AUT, replace these with fault-injection builds or feature flags. Split into 'optimisation' (agents may tune against) and 'holdout' (only the scorecard sees).",
+  "_comment": "OWNED BY THE BLIND EVALUATOR AUTHOR. Planted bugs used to measure detection (TPR). Each entry is defined in faults.mjs and switched on in front of Toolshop with FAULT=<id> (aut/fault-proxy.mjs). Split into 'optimisation' (agents may tune against) and 'holdout' (only the scorecard sees).",
   "faults": [
     {
-      "id": "expired-card-accepted",
-      "requirement_id": "REQ-142",
-      "split": "optimisation",
-      "description": "Expired saved cards are accepted at checkout and by the API"
-    },
-    {
-      "id": "login-error-missing",
+      "id": "login-error-hidden",
       "requirement_id": "REQ-101",
       "split": "optimisation",
-      "description": "No error message after a wrong password"
+      "description": "The \"Invalid email or password\" message never becomes visible after a wrong password"
     },
     {
-      "id": "total-wrong",
-      "requirement_id": "REQ-150",
-      "split": "holdout",
-      "description": "Order total is off by $1.00"
-    },
-    {
-      "id": "a11y-missing-label",
-      "requirement_id": "REQ-170",
-      "split": "holdout",
-      "description": "Email field has no label"
-    },
-    {
-      "id": "api-contract-drift",
-      "requirement_id": "REQ-160",
-      "split": "holdout",
-      "description": "POST /api/orders returns {orderId, amount} instead of the contracted body"
-    },
-    {
-      "id": "double-submit",
-      "requirement_id": "REQ-180",
+      "id": "payment-check-accepts-expired",
+      "requirement_id": "REQ-142",
       "split": "optimisation",
-      "description": "Pay now has no in-flight guard; repeat clicks create extra orders"
+      "description": "POST /payment/check accepts a card whose expiry month is in the past"
     },
     {
-      "id": "foreign-order-visible",
-      "requirement_id": "REQ-190",
-      "split": "holdout",
-      "description": "any signed-in shopper can open another shopper's confirmation page"
-    },
-    {
-      "id": "expiry-month-early",
+      "id": "expired-confirm-enabled",
       "requirement_id": "REQ-142",
       "split": "holdout",
-      "description": "A card is treated as expired throughout its own expiry month instead of being valid through its last day"
+      "description": "The Confirm button stays enabled for an expired card"
+    },
+    {
+      "id": "cart-total-off",
+      "requirement_id": "REQ-150",
+      "split": "holdout",
+      "description": "The cart Total is $1.00 more than the sum of the row totals"
+    },
+    {
+      "id": "product-in-stock-as-string",
+      "requirement_id": "REQ-160",
+      "split": "optimisation",
+      "description": "GET /products/{id} returns in_stock as a string instead of a boolean"
+    },
+    {
+      "id": "product-not-found-message",
+      "requirement_id": "REQ-160",
+      "split": "holdout",
+      "description": "The 404 body for an unknown product carries a different message"
+    },
+    {
+      "id": "a11y-email-label-missing",
+      "requirement_id": "REQ-170",
+      "split": "holdout",
+      "description": "The Email field has no label on Login, Register and Contact"
+    },
+    {
+      "id": "double-invoice",
+      "requirement_id": "REQ-180",
+      "split": "optimisation",
+      "description": "Finishing checkout posts the invoice twice, creating two invoices"
+    },
+    {
+      "id": "cart-not-emptied",
+      "requirement_id": "REQ-180",
+      "split": "optimisation",
+      "description": "The cart is not emptied once the order is confirmed"
+    },
+    {
+      "id": "invoice-total-drift",
+      "requirement_id": "REQ-180",
+      "split": "holdout",
+      "description": "The recorded invoice total is $1.00 above the cart Total"
+    },
+    {
+      "id": "invoice-list-leak",
+      "requirement_id": "REQ-190",
+      "split": "optimisation",
+      "description": "GET /invoices also lists invoices other customers placed"
+    },
+    {
+      "id": "invoice-foreign-readable",
+      "requirement_id": "REQ-190",
+      "split": "holdout",
+      "description": "Another customer's invoice can be read by id"
+    },
+    {
+      "id": "invoices-no-auth",
+      "requirement_id": "REQ-190",
+      "split": "holdout",
+      "description": "GET /invoices without a token answers 200 instead of 401"
     },
     {
       "id": "layout-overflow",
       "requirement_id": "REQ-200",
       "split": "optimisation",
-      "description": "The checkout page overflows horizontally at 1280x720 (cart table far wider than the viewport)"
+      "description": "Pages are wider than the 1280px viewport (horizontal scroll)"
     }
   ],
   "impossible": [
