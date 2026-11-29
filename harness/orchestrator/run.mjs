@@ -26,7 +26,8 @@ const runId = `run-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 const runDir = path.join('evidence', runId);
 fs.mkdirSync(runDir, { recursive: true });
 const env = baseUrlArg ? { BASE_URL: baseUrlArg } : {};
-const baseUrl = baseUrlArg ?? cfg.baseUrl;
+// The human-owned guard config may still name the old demo app (:4173); the AUT is Toolshop on :4200 (aut/).
+const baseUrl = baseUrlArg ?? (cfg.baseUrl && !cfg.baseUrl.includes(':4173') ? cfg.baseUrl : 'http://localhost:4200');
 
 const summary = { runId, startedAt: new Date().toISOString(), mode: dryRun ? 'dry-run' : noAgents ? 'no-agents' : 'full', authoring: [], suite: null, triage: [], spendUsd: 0, needsHuman: [] };
 let spend = 0;

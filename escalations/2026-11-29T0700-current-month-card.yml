@@ -1,0 +1,35 @@
+type: unclear_requirement   # also an aut_bug: the page and the API disagree
+requirement_id: REQ-142
+status: open
+raised: 2026-11-29
+test: none yet (no criterion until this is decided)
+
+summary: |
+  A card that expires THIS month is accepted by the page but refused by
+  the API, and the page then shows "Unknown error".
+
+  Found while moving the harness to Toolshop. On the Payment step, an
+  expiration date of 11/2026 (today is 29 Nov 2026) passes the page's own
+  check, so Confirm is enabled. Selecting Confirm calls POST /payment/check,
+  which answers 422 "The payment details.expiration date field must be a
+  date after today." The page shows "Unknown error" and the order cannot be
+  placed. Cards are normally valid through the last day of their month, so
+  the API is probably the one that is wrong.
+
+  Toolshop is a third-party app, so we cannot fix it here. The choice is
+  what REQ-142 should say.
+
+evidence: |
+  POST http://localhost:8091/payment/check
+    {"payment_method":"credit-card","payment_details":{"credit_card_number":
+     "1111-2222-3333-4444","expiration_date":"11/2026","cvv":"123",
+     "card_holder_name":"Qa Agent"}}
+  → 422 {"message":"The payment details.expiration date field must be a date after today."}
+  Page after Confirm: "Unknown error" under the card fields.
+
+# ---- Your reply. Fill in, set status to "answered", and ask Claude to act on it. ----
+answer:
+  decision:   # a) valid through its month: add REQ-142 AC4; the test will fail on Toolshop until upstream fixes it
+              # b) expires at the start of its month: add AC4 saying so; the page is then the bug
+              # c) leave it out of scope
+  notes: |

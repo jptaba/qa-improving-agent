@@ -1,9 +1,9 @@
 name: visual-baselines
 
-# Takes the REQ-200 screenshots in the same Linux container that checks them, and uploads them as the
-# "visual-baselines" artifact. Nothing is committed here: whoever commits them opens a PR, and that PR
-# can merge only with the owner's visual-approved label (REQ-200 AC2, enforced by heal-diff-check).
-# Runs on pushes to visual/** branches, or by hand on any branch.
+# Takes the REQ-200 screenshots on the same Linux runner setup that checks them (Toolshop in Docker, see
+# .github/actions/toolshop), and uploads them as the "visual-baselines" artifact. Nothing is committed here:
+# whoever commits them opens a PR, and that PR can merge only with the owner's visual-approved label
+# (REQ-200 AC2, enforced by heal-diff-check). Runs on pushes to visual/** branches, or by hand on any branch.
 on:
   push:
     branches: ['visual/**']
@@ -15,13 +15,13 @@ permissions:
 jobs:
   capture:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.65.1-noble
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci
+      - uses: ./.github/actions/toolshop
       - name: Capture screenshots
         run: npx playwright test --project=visual --update-snapshots=all
         env:
+          BASE_URL: http://localhost:4200
           PW_VISUAL: '1'
       - uses: actions/upload-artifact@v4
         with:

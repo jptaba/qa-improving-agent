@@ -106,7 +106,7 @@ export default class TraceReport {
       workers: this.workers,
       shard: this.shard,
       planned: this.planned,
-      baseUrl: process.env.BASE_URL ?? 'http://localhost:4173',
+      baseUrl: process.env.BASE_URL ?? 'http://localhost:4200',
       commit: process.env.GITHUB_SHA ?? null,
       branch: process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || null,
       ciRun: process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : null,

@@ -4,7 +4,9 @@ Keep this file short. It is a table of contents, not a manual. Read the linked d
 
 ## What this repo is
 A harness for self-improving QA agents that test an application under test (AUT) with Playwright.
-The demo AUT lives in `demo-aut/` (start it with `npm run aut`, port 4173).
+The AUT is **Toolshop** (Practice Software Testing), run in Docker from `aut/` (`npm run aut`): UI http://localhost:4200,
+API http://localhost:8091. A fault proxy (`aut/fault-proxy.mjs`) sits in front of it so the canary can plant bugs.
+Do not read the fault definitions it loads; they belong to the referee.
 
 ## Golden rules (enforced by hooks and CI, not just by this file)
 1. **Never weaken a test.** Do not remove or loosen `expect(...)`, add `test.skip`/`test.fixme`, add `waitForTimeout`, or raise timeouts. A hook blocks it.
@@ -36,7 +38,7 @@ answer:
 | How to pick locators | `docs/locator-policy.md` |
 | Classifying a failure | `docs/failure-taxonomy.md` |
 | Requirements (read-only) | `requirements/REQ-*.md`, `requirements/openapi/` |
-| Reusable helpers (login, data) | `skills/` |
+| Reusable helpers (register a customer, sign in, cart, checkout) | `skills/` |
 | Lessons learned | `memory/playbook.md` |
 | What the app looks like | `memory/app-model.json` |
 | Your role's instructions | `.claude/agents/qa-*.md` |

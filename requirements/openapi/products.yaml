@@ -1,0 +1,95 @@
+# REQ-160 contract: the product-catalogue part of Toolshop's API, frozen at requirement sign-off.
+# Source: Toolshop's own OpenAPI document (GET /api/documentation, OpenAPI 3.2, "Toolshop API 5.0.0"),
+# trimmed to the operations REQ-160 covers and written as OpenAPI 3.1 so Schemathesis 4 can load it.
+# Fields marked required are the ones REQ-160 AC2 names; Toolshop returns more, which is allowed.
+openapi: 3.1.0
+info:
+  title: Toolshop products API (REQ-160)
+  version: 5.0.0
+servers:
+  - url: http://localhost:8091
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      summary: One page of products
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        '200':
+          description: A page of products
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+  /products/{productId}:
+    get:
+      operationId: getProduct
+      summary: One product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, pattern: '^[A-Za-z0-9]+$' }
+      responses:
+        '200':
+          description: The product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404':
+          description: No product with that id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotFound' }
+components:
+  schemas:
+    ProductPage:
+      type: object
+      required: [current_page, data, last_page, per_page, total]
+      properties:
+        current_page: { type: integer }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Product' }
+        from: { type: [integer, 'null'] }
+        last_page: { type: integer }
+        per_page: { type: integer }
+        to: { type: [integer, 'null'] }
+        total: { type: integer }
+    Product:
+      type: object
+      required: [id, name, price, in_stock, brand, category]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price: { type: number }
+        is_location_offer: { type: boolean }
+        is_rental: { type: boolean }
+        in_stock: { type: boolean }
+        co2_rating: { type: string }
+        brand: { $ref: '#/components/schemas/Brand' }
+        category: { $ref: '#/components/schemas/Category' }
+    Brand:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+    Category:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        parent_id: { type: [string, 'null'] }
+        name: { type: string }
+        slug: { type: string }
+    NotFound:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, const: Requested item not found }

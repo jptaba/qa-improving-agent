@@ -11,3 +11,4 @@ memory/heal-attempts.json
 .schemathesis/
 scorecard/coverage-gaps.json
 coverage-gaps-issue.md
+fault-proxy.log

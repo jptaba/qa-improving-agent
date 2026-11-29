@@ -97,7 +97,7 @@ export default class OtelReporter {
         attr('run.tests', this.total ?? this.spans.length),
         attr('run.failed_results', failed),
         attr('run.workers', this.workers ?? 0),
-        attr('run.base_url', process.env.BASE_URL ?? 'http://localhost:4173'),
+        attr('run.base_url', process.env.BASE_URL ?? 'http://localhost:4200'),
         attr('ci', !!process.env.CI),
         ...(process.env.GITHUB_SHA ? [attr('vcs.revision', process.env.GITHUB_SHA)] : []),
         ...(process.env.GITHUB_RUN_ID ? [attr('ci.run_id', process.env.GITHUB_RUN_ID)] : []),

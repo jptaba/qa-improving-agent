@@ -13,7 +13,7 @@ const base = process.env.BASE_REF || 'origin/main';
 const changed = execSync(`git diff --name-only ${base}...HEAD`, { encoding: 'utf8' }).split('\n').filter(Boolean);
 const reqs = changed.filter((f) => f.startsWith('requirements/'));
 const referee = (f) => f.startsWith('sealed-acceptance/evaluator/tests/');
-const graded = changed.filter((f) => /^(tests|skills|specs|sealed-acceptance|demo-aut)\//.test(f) && !referee(f));
+const graded = changed.filter((f) => /^(tests|skills|specs|sealed-acceptance|aut)\//.test(f) && !referee(f));
 
 if (reqs.length && graded.length) {
   console.error(

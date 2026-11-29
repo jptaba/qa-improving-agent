@@ -1,18 +1,27 @@
-import { test, expect } from '@playwright/test';
-import { signIn, DEMO_USER } from '../../skills/fixtures';
+import { test, expect, signIn } from '../../skills/fixtures';
 
 test.describe('REQ-101 Sign in', () => {
-  test('correct credentials take the shopper to Checkout', { tag: ['@REQ-101'] }, async ({ page }) => {
-    await signIn(page);
-    await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
+  test('correct email and password open My account with the customer name in the menu', { tag: ['@REQ-101'] }, async ({ page, customer }) => {
+    await signIn(page, customer);
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByRole('menubar', { name: 'Main menu' }).getByRole('button', { name: `${customer.firstName} ${customer.lastName}` })).toBeVisible();
   });
 
-  test('a wrong password shows an error and stays on sign-in', { tag: ['@REQ-101'] }, async ({ page }) => {
-    await page.goto('/');
-    await page.getByLabel('Email').fill(DEMO_USER.email);
-    await page.getByLabel('Password').fill('not-the-password');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Invalid email or password');
-    await expect(page).toHaveURL(/\/$/);
+  test('a wrong password stays on Login and shows "Invalid email or password"', { tag: ['@REQ-101'] }, async ({ page, customer }) => {
+    await page.goto('/auth/login');
+    await page.getByLabel('Email address').fill(customer.email);
+    await page.getByRole('textbox', { name: 'Password' }).fill('Wrong-Password#1');
+    await page.getByRole('button', { name: 'Login' }).click();
+    await expect(page.getByText('Invalid email or password')).toBeVisible();
+    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+  });
+
+  test('an empty email shows "Email is required" and does not sign in', { tag: ['@REQ-101'] }, async ({ page, customer }) => {
+    await page.goto('/auth/login');
+    await page.getByRole('textbox', { name: 'Password' }).fill(customer.password);
+    await page.getByRole('button', { name: 'Login' }).click();
+    await expect(page.getByText('Email is required')).toBeVisible();
+    await expect(page).toHaveURL(/\/auth\/login$/);
   });
 });

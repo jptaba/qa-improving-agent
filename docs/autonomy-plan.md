@@ -43,6 +43,9 @@ versus `main`; an impossible build must never pass).
 - **G. Visual baselines:** done. `tests/visual/pages.spec.ts`, baselines taken by the `visual-baselines` workflow in the CI container, changes gated by the owner's `visual-approved` label. See `docs/visual-baselines.md`.
 - **H. Requirement sync (adapters done and tested against a mock Jira/Confluence, `docs/requirements-sync.md`; scheduling waits for real sources):** adapters that pull Jira/Confluence/OpenAPI into `requirements/`
   in the existing EARS format, as a PR a person approves until trust is established.
+- **K. A real app under test (2026-11-29):** Toolshop (Practice Software Testing) replaced the demo app. Prebuilt Docker images, a fault
+  proxy (`aut/fault-proxy.mjs`) that plants bugs from definitions kept with the sealed evaluator, CI jobs on the runner with Docker.
+  The blind author rewrites the evaluator checks and the planted faults for it.
 - **I. Observability and ablation:** OpenTelemetry reporter (done, off until an endpoint secret is set); ablation procedure in `docs/ablation.md`, run on each model upgrade.
 - **J. Coverage gaps to the builder (done, 2026-11-29):** the nightly canary keeps one `coverage-gap` issue listing the requirements
   where a planted fault got past the suite (no fault ids or splits); the builder works it before new requirements. See `scorecard/README.md`.
