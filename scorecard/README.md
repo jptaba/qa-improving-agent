@@ -20,12 +20,12 @@ Written by `npm run canary`.
 ## Options
 ```bash
 npm run canary -- --k 3              # healthy runs per target (pass^k)
-npm run canary -- --parallel 2       # concurrent scenarios (default: min(4, CPU cores))
+npm run canary -- --no-start         # Toolshop is already up and seeded (npm run aut:up)
 npm run canary -- --timeouts default # use normal timeouts if your AUT is slow (fast is for the demo AUT)
 npm run canary -- --only evaluator   # one target only
 npm run canary -- --faults total-wrong,impossible
 ```
-Each scenario gets its own app instance, port and artifacts folder, so parallel runs can't interfere.
+The app under test is Toolshop in Docker, started and seeded once per canary run (`aut/start.mjs`). Each scenario then starts the fault proxy (`aut/fault-proxy.mjs`) with its own `FAULT` and gets its own artifacts folder. The browser-facing ports are fixed (UI 4200, API 8091), so scenarios run one at a time.
 
 ## Coverage gaps (feeds the builder)
 `npm run canary:gaps` reads `latest.json` and lists, per requirement, the planted faults the suite did not
@@ -40,5 +40,5 @@ Telling the builder that a *held-out* fault's requirement has a gap spends a lit
 as an unseen test: once the builder covers it, it no longer measures generalisation. The blind author keeps
 planting new held-out faults, so the held-out set renews itself.
 
-REQ-200 (visual) faults are only catchable with `PW_VISUAL=1` in the Playwright container. A local
-canary outside the container reports them as gaps; the nightly one does not.
+REQ-200 (visual) faults are only catchable with `PW_VISUAL=1` on the Linux CI runner. A local canary
+reports them as gaps; the nightly one does not.
