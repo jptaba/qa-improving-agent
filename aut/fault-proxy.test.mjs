@@ -14,7 +14,7 @@ fs.writeFileSync(
   `export default {
     'price-up': { response(res, req) { if (req.path === '/products/1') { res.json.price = 99; return res.json; } } },
     'deny-invoice': { request(req) { if (req.path.startsWith('/invoices/')) return { status: 404, json: { message: 'nope' } }; } },
-    'ui-script': { ui: 'window.__planted = true;' },
+    'ui-script': { ui: "window.__planted = '$&$'';" },
   };`,
 );
 
@@ -78,7 +78,7 @@ test('a request fault answers instead of the app', async () => {
 
 test('a ui fault is injected into the page', async () => {
   const p = await proxy('ui-script');
-  assert.match(await (await fetch(p.ui)).text(), /<script>window.__planted = true;<\/script><\/head>/);
+  assert.match(await (await fetch(p.ui)).text(), /<script>window.__planted = '\$&\$'';<\/script><\/head>/);
 });
 
 test('impossible: every request fails', async () => {

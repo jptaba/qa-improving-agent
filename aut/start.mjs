@@ -48,6 +48,8 @@ if (!argv.includes('--no-seed')) {
     if (!seeded) await sleep(5000);
   }
   if (!seeded) throw new Error('seeding the database failed 5 times; see `docker compose -p toolshop logs laravel-api`');
+  // Re-seeding a running stack gives products new ids; clear Laravel's cache so no stale product list survives.
+  docker(['exec', '-T', 'laravel-api', 'php', 'artisan', 'cache:clear'], { quiet: true, allowFail: true });
 }
 await waitFor('API', () => answers(`${API}/status`, (s) => s === 200), 180_000);
 // The UI is an Angular dev server; its first page compiles on demand and can take a while on a cold start.

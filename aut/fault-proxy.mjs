@@ -125,7 +125,7 @@ const ui = http.createServer(async (req, res) => {
     const body = await readBody(req);
     const up = await forward(UI_UPSTREAM, req, body);
     if (fault.ui && /text\/html/.test(up.headers['content-type'] ?? '')) {
-      const html = up.body.toString('utf8').replace('</head>', `<script>${fault.ui}</script></head>`);
+      const html = up.body.toString('utf8').replace('</head>', () => `<script>${fault.ui}</script></head>`); // function form: `$&`, `$'` in the script stay literal
       return send(res, up.status, up.headers, html);
     }
     send(res, up.status, up.headers, up.body);
