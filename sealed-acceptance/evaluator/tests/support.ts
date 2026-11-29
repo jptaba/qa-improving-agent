@@ -1,10 +1,12 @@
 // Evaluator-private helpers for the Toolshop AUT. Imports nothing from the builder side (skills/, tests/).
 // Every check registers its own customers through POST /users/register: the seeded accounts are never used
 // (three wrong passwords lock an account).
+import { randomBytes } from 'node:crypto';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const API = process.env.EVAL_API_URL ?? 'http://localhost:8091';
-export const PASSWORD = 'Str0ng!Passw0rd#1';
+// Toolshop refuses passwords found in public breaches (haveibeenpwned), so every customer gets a long random one.
+const randomPassword = () => `Ev-${randomBytes(9).toString('hex')}-${randomBytes(4).toString('base64url')}#aZ9`;
 const JSON_HEADERS = { 'content-type': 'application/json', accept: 'application/json' };
 
 export interface Customer { email: string; password: string; first: string; last: string; id: string; token: string }
@@ -15,18 +17,19 @@ export async function registerCustomer(request: APIRequestContext): Promise<Cust
   const first = 'Eva';
   const last = `Luator${nonce.slice(-4).replace(/[0-9]/g, 'x')}`;
   const email = `eval-${nonce}@example.com`;
+  const password = randomPassword();
   const res = await request.post(`${API}/users/register`, {
     headers: JSON_HEADERS,
     data: {
-      first_name: first, last_name: last, dob: '1990-01-01', phone: '0123456789', email, password: PASSWORD,
+      first_name: first, last_name: last, dob: '1990-01-01', phone: '0123456789', email, password,
       address: { street: '1 Main St', city: 'Town', state: 'CA', country: 'US', postal_code: '12345' },
     },
   });
   expect(res.status(), `register ${email}`).toBe(201);
   const id = (await res.json()).id as string;
-  const login = await request.post(`${API}/users/login`, { headers: JSON_HEADERS, data: { email, password: PASSWORD } });
+  const login = await request.post(`${API}/users/login`, { headers: JSON_HEADERS, data: { email, password } });
   expect(login.status(), `API login ${email}`).toBe(200);
-  return { email, password: PASSWORD, first, last, id, token: (await login.json()).access_token };
+  return { email, password, first, last, id, token: (await login.json()).access_token };
 }
 
 export const bearer = (c: Customer) => ({ ...JSON_HEADERS, authorization: `Bearer ${c.token}` });
