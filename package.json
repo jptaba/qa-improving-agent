@@ -13,6 +13,7 @@
     "check:inventory": "node harness/ci/inventory-guard.mjs",
     "evaluate": "node sealed-acceptance/evaluator/run-evaluator.mjs --requirements requirements --url http://localhost:4173",
     "canary": "node harness/canary/run-canary.mjs",
+    "canary:gaps": "node harness/canary/coverage-gaps.mjs",
     "orchestrate": "node harness/orchestrator/run.mjs",
     "orchestrate:dry": "node harness/orchestrator/run.mjs --dry-run",
     "orchestrate:no-agents": "node harness/orchestrator/run.mjs --no-agents",

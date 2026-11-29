@@ -263,6 +263,7 @@ journey: Checkout
 <tr><td><code>npm run check:results</code></td><td>Fail on any failed, skipped or flaky test in the last run</td></tr>
 <tr><td><code>npm run evaluate</code></td><td>Run the blind referee against the running app</td></tr>
 <tr><td><code>npm run canary</code></td><td>Planted-bug scorecard. Options: <code>-- --k 3</code>, <code>--only suite|evaluator</code>, <code>--faults a,b</code>, <code>--parallel 2</code>, <code>--timeouts default</code></td></tr>
+<tr><td><code>npm run canary:gaps</code></td><td>From <code>scorecard/latest.json</code>: requirements where a planted bug got past the suite, without saying what the bug is</td></tr>
 <tr><td><code>npm run contract:fuzz</code></td><td>Schemathesis against the OpenAPI contract (needs Python and a running app)</td></tr>
 <tr><td><code>npm run orchestrate:dry</code></td><td>Show what the authoring loop would do, run the suite, write evidence</td></tr>
 <tr><td><code>npm run orchestrate:no-agents</code></td><td>Deterministic steps only</td></tr>
@@ -285,6 +286,7 @@ journey: Checkout
 <tr><td><code>canary-gate</code></td><td><span class="pill req">Required</span></td><td>Runs the canary on the PR and on <code>main</code>; fails if the held-out catch rate or the healthy pass rate drops, or an impossible build passes</td></tr>
 <tr><td><code>trace-report</code></td><td><span class="pill opt">Report</span></td><td>Merges both shards into one <b>trace-report</b> artifact</td></tr>
 <tr><td><code>canary</code></td><td><span class="pill opt">Nightly</span></td><td>Full canary with k = 3; uploads the scorecard</td></tr>
+<tr><td><code>coverage-gaps</code></td><td><span class="pill opt">Nightly</span></td><td>Keeps one issue labelled <code>coverage-gap</code> listing requirements where a planted bug got past the suite (no bug details); the builder works it</td></tr>
 <tr><td><code>enable-auto-merge</code></td><td><span class="pill opt">Agent PRs</span></td><td>From <code>auto-merge.yml</code>: turns on squash auto-merge for <code>agent-authored</code> PRs</td></tr>
 <tr><td><code>capture</code></td><td><span class="pill opt">visual/**</span></td><td>From <code>visual-baselines.yml</code>: takes REQ-200 screenshots in the container</td></tr>
 </table></div>
