@@ -43,7 +43,7 @@ const requirements = loadRequirements(reqDir);
 // 2. Health check: if the build isn't reachable, everything is could_not_verify (never pass)
 async function healthy() {
   try {
-    const res = await fetch(new URL('/api/health', url));
+    const res = await fetch(new URL((process.env.AUT_HEALTH_URL ?? 'http://localhost:8091/__aut/health'), url));
     return res.ok;
   } catch {
     return false;
