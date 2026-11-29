@@ -59,9 +59,9 @@ paths:
   assert.equal(reqs.find((r) => r.source.endsWith('#GET /api/things')).ready, false, 'deprecated operations stay draft');
 });
 
-test('openapi: the real orders contract parses', () => {
-  const reqs = fromSpec('requirements/openapi/orders.yaml');
-  assert.ok(reqs.some((r) => r.source.endsWith('#POST /api/orders')));
+test('openapi: the real products contract parses', () => {
+  const reqs = fromSpec('requirements/openapi/products.yaml');
+  assert.ok(reqs.some((r) => r.source.endsWith('#GET /products/{productId}')));
   assert.ok(reqs.every((r) => r.acceptance.length > 0));
 });
 

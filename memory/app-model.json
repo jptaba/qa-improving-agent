@@ -1,21 +1,18 @@
 {
   "_comment": "Strategic memory: what the AUT looks like. Refreshed between runs by the explorer. Reviewed via PR.",
-  "baseUrl": "http://localhost:4173",
+  "app": "Toolshop (Practice Software Testing, sprint5 images) behind aut/fault-proxy.mjs",
+  "baseUrl": "http://localhost:4200",
+  "apiUrl": "http://localhost:8091",
   "routes": [
-    { "path": "/", "name": "Sign in", "auth": false, "elements": ["textbox Email", "textbox Password", "button Sign in", "alert (on error)"] },
-    { "path": "/checkout", "name": "Checkout", "auth": true, "elements": ["heading Checkout", "table Cart", "text Total", "radiogroup Payment method", "button Pay now", "alert (on error)"] },
-    { "path": "/confirmation?id=…", "name": "Order confirmed", "auth": true, "elements": ["heading Order confirmed", "text Order id", "text Total"] }
+    { "path": "/", "name": "Home (product list)", "auth": false, "elements": ["heading Sort", "combobox sort", "textbox Search", "checkbox <category>", "link <product card>"] },
+    { "path": "/product/<id>", "name": "Product", "auth": false, "elements": ["heading <product name> (h1)", "spinbutton Quantity", "button Add to cart", "alert Product added to shopping cart."] },
+    { "path": "/auth/login", "name": "Login", "auth": false, "elements": ["heading Login", "textbox Email address *", "textbox Password *", "button Login", "text Invalid email or password (on error)"] },
+    { "path": "/auth/register", "name": "Register", "auth": false, "elements": ["heading Customer registration"] },
+    { "path": "/account", "name": "My account", "auth": true, "elements": ["heading My account", "button Invoices", "button <first last> (main menu)"] },
+    { "path": "/account/invoices", "name": "Invoices", "auth": true, "elements": ["table of invoices (cell INV-…)"] },
+    { "path": "/checkout", "name": "Checkout (4 steps)", "auth": false, "elements": ["Cart: table rows Item/Quantity/Price/Total, row Total", "button Proceed to checkout (each step)", "Billing Address: combobox Country, textbox Postal code, textbox House number (lookup fills the rest)", "Payment: combobox Payment Method, Credit Card fields, button Confirm (first click checks payment, second places the order)", "text Thanks for your order! Your invoice number is INV-…"] },
+    { "path": "/contact", "name": "Contact", "auth": false, "elements": ["heading Contact"] }
   ],
-  "api": [
-    { "method": "POST", "path": "/api/login", "contract": "requirements/openapi/orders.yaml" },
-    { "method": "POST", "path": "/api/orders", "contract": "requirements/openapi/orders.yaml" },
-    { "method": "GET", "path": "/api/health" }
-  ],
-  "roles": [{ "name": "shopper", "account": "demo@example.com" }],
-  "stateGraph": [
-    { "from": "Sign in", "action": "valid credentials", "to": "Checkout" },
-    { "from": "Sign in", "action": "invalid credentials", "to": "Sign in + alert" },
-    { "from": "Checkout", "action": "Pay now with valid card", "to": "Order confirmed" },
-    { "from": "Checkout", "action": "Pay now with expired card", "to": "Checkout + alert" }
-  ]
+  "api": ["POST /users/register", "POST /users/login → access_token", "GET /products, /products/{id}, /products/search?q=", "POST /carts, POST /carts/{id}", "POST /payment/check", "POST /invoices, GET /invoices, GET /invoices/{id}", "GET /postcode-lookup?country=&postcode="],
+  "seed": { "customers": ["customer@practicesoftwaretesting.com / welcome01", "customer2@…", "customer3@…"], "note": "Tests register their own customers instead (skills/fixtures.ts)." }
 }

@@ -1,0 +1,40 @@
+# Toolshop (Practice Software Testing, https://github.com/testsmith-io/practice-software-testing) as the app under test.
+# Prebuilt images only: this repo does not copy or redistribute Toolshop's source (its licence is reference-only).
+# Started by `npm run aut` (aut/start.mjs), which also seeds the database and starts the fault proxy in front of it.
+services:
+  laravel-api:
+    image: testsmith/practice-software-testing-${SPRINT:-sprint5}-api
+    environment:
+      - PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
+      - DB_PORT=3306
+      - DB_HOST=mariadb
+      - host=localhost
+      - DISABLE_LOGGING=true
+    volumes:
+      - laravel-app-code:/var/www
+    depends_on:
+      - mariadb
+  angular-ui:
+    image: testsmith/practice-software-testing-${SPRINT:-sprint5}-ui
+    ports:
+      - 127.0.0.1:4201:4200
+    command: bash -c "ng serve --host 0.0.0.0 --port 4200"
+  web:
+    # Toolshop's own web image is arm64-only; stock multi-arch nginx with the same server block runs anywhere.
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - laravel-app-code:/var/www:ro
+    ports:
+      - 127.0.0.1:8092:80
+    depends_on:
+      - laravel-api
+  mariadb:
+    image: yobasystems/alpine-mariadb:10.6.11
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: user
+      MYSQL_PASSWORD: root
+      MYSQL_DATABASE: toolshop
+volumes:
+  laravel-app-code:

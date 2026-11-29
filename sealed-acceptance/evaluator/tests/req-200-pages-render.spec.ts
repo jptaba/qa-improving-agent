@@ -1,71 +1,34 @@
-import { test, expect, type Page } from '@playwright/test';
-import { signIn, placeOrder } from './support';
+// REQ-200 Pages look as approved (Toolshop).
+// AC1 compares each page with its approved screenshot, which the builder keeps with its own tests and this
+// evaluator may not see. The strongest independent check from the requirement text and the app: each named
+// page renders at 1280x720 with its main heading and controls, no horizontal scroll, and no script errors.
+// AC2 is a pull-request rule, not a runtime behaviour.
+import { test, expect } from '@playwright/test';
 
-// REQ-200 Pages look as approved.
-// The approved screenshots are builder-side artifacts the evaluator may not see, so AC1 is checked
-// independently: each named page renders at 1280x720 with its main heading and controls, no
-// horizontal scroll, and no console errors / failed requests. AC2 (the `visual-approved` label on
-// the pull request) is a review-process rule, not observable on a running build; CI owns it.
+const PAGES = [
+  { name: 'Login', url: '/auth/login', heading: 'Login', controls: ['[data-test="email"]', '[data-test="password"]', '[data-test="login-submit"]'] },
+  { name: 'Register', url: '/auth/register', heading: 'Customer registration', controls: ['[data-test="first-name"]', '[data-test="last-name"]', '[data-test="email"]', '[data-test="password"]', '[data-test="register-submit"]'] },
+  { name: 'Contact', url: '/contact', heading: 'Contact', controls: ['[data-test="first-name"]', '[data-test="email"]', '[data-test="subject"]', '[data-test="message"]', '[data-test="contact-submit"]'] },
+];
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
-function watchErrors(page: Page) {
-  const problems: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+for (const p of PAGES) {
+  test(`REQ-200 AC1: ${p.name} page renders at 1280x720 with its heading and controls, no horizontal scroll, no script errors`, { tag: ['@REQ-200'] }, async ({ page }) => {
+    const problems: string[] = [];
+    page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    // The anonymous app logs 401s for the signed-in-only calls it probes; those are expected, anything else is not.
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !/401|Unauthorized/.test(m.text())) problems.push(`console: ${m.text()}`);
+    });
+    await page.goto(p.url);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('heading', { name: p.heading, exact: true })).toBeVisible();
+    for (const c of p.controls) await expect(page.locator(c), c).toBeVisible();
+    await expect(page.locator('[data-test="nav-home"]')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+    expect(problems).toEqual([]);
   });
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  return problems;
 }
-
-async function expectNoHorizontalScroll(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
-}
-
-test.describe('REQ-200', () => {
-  test('AC1: sign-in page renders with heading and controls', { tag: ['@REQ-200'] }, async ({ page }) => {
-    const problems = watchErrors(page);
-    const res = await page.goto('/');
-    expect(res?.status()).toBe(200);
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-    await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(page.getByLabel('Password')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-    await expectNoHorizontalScroll(page);
-    expect(problems).toEqual([]);
-  });
-
-  test('AC1: checkout page renders with heading, cart, cards and Pay now', { tag: ['@REQ-200'] }, async ({ page }) => {
-    const problems = watchErrors(page);
-    await signIn(page, 'buyer');
-    await expect(page.getByRole('heading', { level: 1, name: 'Checkout' })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Cart' })).toBeVisible();
-    await expect(page.getByText(/^Total:/)).toBeVisible();
-    await expect(page.getByRole('radio').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Pay now' })).toBeVisible();
-    await expectNoHorizontalScroll(page);
-    expect(problems).toEqual([]);
-  });
-
-  test('AC1: order confirmation page renders with heading, order id and total', { tag: ['@REQ-200'] }, async ({ page }) => {
-    const problems = watchErrors(page);
-    await signIn(page, 'buyer');
-    const id = await placeOrder(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Order confirmed' })).toBeVisible();
-    await expect(page.getByText(id)).toBeVisible();
-    await expect(page.getByText(/^Total:/)).toBeVisible();
-    await expectNoHorizontalScroll(page);
-    expect(problems).toEqual([]);
-  });
-
-  test('AC1: page-not-found page renders with heading', { tag: ['@REQ-200'] }, async ({ page }) => {
-    const problems = watchErrors(page);
-    // A missing page legitimately answers 404; the browser logs that response itself, so ignore it.
-    const res = await page.goto('/no-such-page-here');
-    expect(res?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
-    await expectNoHorizontalScroll(page);
-    expect(problems.filter((p) => !/404/.test(p))).toEqual([]);
-  });
-});

@@ -1,0 +1,22 @@
+type: aut_bug
+requirement_id: REQ-160
+status: open
+raised: 2026-11-29
+test: npm run contract:fuzz (two Schemathesis checks excluded, see scripts/contract-fuzz.mjs)
+
+summary: |
+  Toolshop's products API is lenient with bad input and its web server
+  leaves out the Allow header on 405, so two fuzz checks are switched off.
+
+  - GET /products?page=true (or page=0) answers 200 with page 1 instead
+    of rejecting the bad value (Schemathesis negative_data_rejection).
+  - TRACE /products answers 405 from nginx without the Allow header that
+    RFC 9110 requires (unsupported_method).
+
+  Neither breaks what REQ-160 freezes (the GET responses). Switching the
+  checks back on needs Toolshop to change, or a requirement saying bad
+  input must be rejected.
+
+answer:
+  decision:   # a) fine as is  b) add a REQ-160 criterion that bad input is rejected (fuzz goes red until upstream changes)
+  notes: |

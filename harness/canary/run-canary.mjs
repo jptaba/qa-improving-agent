@@ -9,11 +9,14 @@
 //
 // Results: scorecard/latest.json + one line appended to scorecard/history.jsonl
 //
+// The app under test is Toolshop in Docker (aut/). It is started and seeded once; each job then runs the
+// fault proxy (aut/fault-proxy.mjs) in front of it with that job's FAULT. The browser-facing ports are fixed
+// (UI 4200, API 8091: the Toolshop UI is built to call that API), so jobs run one at a time.
+//
 // Usage: node harness/canary/run-canary.mjs [--k 3] [--only suite|evaluator] [--faults id1,id2]
-//                                           [--parallel N] [--timeouts fast|default]
-import { spawn } from 'node:child_process';
+//                                           [--timeouts fast|default] [--no-start]
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { runPlaywright, readReport, waitForHealthy } from '../lib/playwright.mjs';
 
@@ -22,8 +25,9 @@ const opt = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1
 const K = Number(opt('k', 3));
 const only = opt('only', null);
 const pick = opt('faults', null)?.split(',');
-const PARALLEL_DEFAULT = Math.min(4, os.cpus().length);
-const PARALLEL = Number.parseInt(opt('parallel', ''), 10) >= 1 ? Number.parseInt(opt('parallel', ''), 10) : PARALLEL_DEFAULT;
+// One app instance on fixed ports, so one job at a time. --parallel is accepted for old callers and ignored.
+const PARALLEL = 1;
+if (opt('parallel', null)) console.warn('canary: --parallel is ignored; Toolshop runs on fixed ports, one job at a time.');
 const TIMEOUTS = opt('timeouts', 'fast');
 // Fast timeouts suit a local/demo AUT that answers in milliseconds. Healthy pass^k runs use the same
 // timeouts, so if they are too tight for your AUT the scorecard shows false alarms; then use --timeouts default.
@@ -37,19 +41,36 @@ const impossible = catalogue.impossible.filter((f) => !pick || pick.includes(f.i
 const outDir = path.join('scorecard', 'runs', new Date().toISOString().replace(/[:.]/g, '-'));
 fs.mkdirSync(outDir, { recursive: true });
 
-let nextPort = 4310;
+// Toolshop itself (Docker): up and freshly seeded once per canary run. Tests register their own customers,
+// so jobs don't need a reseed between them.
+if (!argv.includes('--no-start')) {
+  const up = spawnSync(process.execPath, ['aut/start.mjs'], { stdio: 'inherit' });
+  if (up.status !== 0) {
+    console.error('canary: could not start Toolshop (aut/start.mjs). Is Docker running?');
+    process.exit(3);
+  }
+}
+
+const UI_URL = 'http://localhost:4200';
+const HEALTH = 'http://localhost:8091/__aut/health';
 async function withAut(fault, fn) {
-  const p = nextPort++;
-  const child = spawn(process.execPath, ['demo-aut/server.mjs'], { env: { ...process.env, PORT: String(p), FAULT: fault ?? '' }, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['aut/fault-proxy.mjs'], { env: { ...process.env, FAULT: fault ?? '' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  child.stderr.on('data', (d) => (stderr += d));
+  const exited = new Promise((r) => child.on('exit', r));
   try {
-    const url = `http://localhost:${p}`;
-    if (!(await waitForHealthy(`${url}/api/health`, 20_000))) throw new Error(`demo AUT did not start on ${url}`);
-    // A leftover server on this port would also answer healthy. Make sure it is the process we just started.
-    const health = await fetch(`${url}/api/health`).then((r) => r.json()).catch(() => null);
-    if (health?.pid !== child.pid) throw new Error(`${url} is answered by pid ${health?.pid ?? '?'}, not the AUT just started (pid ${child.pid})`);
-    return await fn(url);
+    if (!(await waitForHealthy(HEALTH, 30_000))) {
+      const lines = stderr.trim().split(/\r?\n/);
+      const last = lines.find((l) => /Error:/.test(l))?.trim() ?? lines.pop();
+      throw new Error(`fault proxy (FAULT=${fault || 'none'}) did not become healthy${last ? `: ${last}` : ''}`);
+    }
+    // A leftover proxy on these ports would also answer healthy. Make sure it is the process we just started.
+    const health = await fetch(HEALTH).then((r) => r.json()).catch(() => null);
+    if (health?.pid !== child.pid) throw new Error(`${HEALTH} is answered by pid ${health?.pid ?? '?'}, not the proxy just started (pid ${child.pid})`);
+    return await fn(UI_URL);
   } finally {
     child.kill();
+    await exited; // the ports must be free before the next job starts its proxy
   }
 }
 

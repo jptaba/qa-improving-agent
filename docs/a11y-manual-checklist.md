@@ -4,7 +4,7 @@ Automated axe scans catch only part of real accessibility issues (REQ-170 notes:
 A person runs this checklist on the sign-in and checkout pages before each release, and whenever
 those pages change. Record the result in the release notes: date, tester, browser + assistive tech, pass/fail per row.
 
-Run the app with `npm run aut` and open http://localhost:4173.
+Run the app with `npm run aut` (Toolshop in Docker) and open http://localhost:4200.
 
 ## Keyboard only (unplug the mouse)
 | # | Check | Pages |

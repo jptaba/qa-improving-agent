@@ -123,7 +123,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 </header>
 
 <h2 id="what"><span class="n">1</span>What this is</h2>
-<p>A working harness in which AI agents write, run, repair and improve Playwright tests for a web application, and get better over time <b>without grading their own work</b>. It ships with a small demo shop (sign-in, checkout, order confirmation and an orders API) whose bugs can be switched on, so the whole loop can be proven before it touches a real product.</p>
+<p>A working harness in which AI agents write, run, repair and improve Playwright tests for a web application, and get better over time <b>without grading their own work</b>. The app under test is <b>Toolshop</b> (<a href="https://github.com/testsmith-io/practice-software-testing">Practice Software Testing</a>), a real Angular + Laravel web shop with a REST API, run from its published Docker images. A fault proxy in front of it plants one bug at a time, so the whole loop is measured against a real product without changing its code.</p>
 <p>Three ideas hold it together:</p>
 <ul>
   <li><b>Narrow agents, deterministic runs.</b> AI writes and repairs tests. Only committed Playwright code decides whether a build passes.</li>
@@ -146,12 +146,12 @@ cd qa-improving-agent
 npm install
 npx playwright install chromium
 
-npm test                  <span class="c"># the test suite; starts the demo app for you</span>
+npm test                  <span class="c"># the test suite; starts Toolshop in Docker for you</span>
 npm run check:results     <span class="c"># fails on any failure, skip or flaky test</span>
 npm run selftest:hooks    <span class="c"># proves the guardrail hook blocks what it should</span></code></pre>
 <p>After <code>npm test</code>, open <code>reports/trace-report.html</code> in a browser for a one-file view of the run, or <code>npm run report</code> for Playwright's own report.</p>
 <h3>Run the referee and the scorecard</h3>
-<pre><code>npm run aut               <span class="c"># terminal 1: demo app on http://localhost:4173</span>
+<pre><code>npm run aut               <span class="c"># terminal 1: Toolshop on http://localhost:4200 (API :8091)</span>
 npm run evaluate          <span class="c"># terminal 2: one verdict per requirement</span>
 
 npm run canary            <span class="c"># healthy runs, every planted bug, the impossible build → scorecard/latest.json</span></code></pre>
@@ -187,7 +187,7 @@ BASE_URL=http://localhost:4199 npx playwright test</code></pre>
 <tr><td><code>skills/</code></td><td>Shared helpers: <code>fixtures.ts</code> (sign-in, fixed clock), <code>data.ts</code> (cards, cart, totals)</td><td>Agents, reviewed by CI</td></tr>
 <tr><td><code>inventory/tests.json</code></td><td>Requirement → test map that drives the authoring queue</td><td>Agents may change <code>status</code> only</td></tr>
 <tr><td><code>memory/</code></td><td>App model, playbook with hit/miss counts, failure log</td><td>Agents append; improver curates</td></tr>
-<tr><td><code>demo-aut/server.mjs</code></td><td>The demo shop and its planted bugs (<code>FAULT</code> switches)</td><td>Agents (fixes, new planted faults)</td></tr>
+<tr><td><code>aut/</code></td><td>Toolshop's compose file, <code>start.mjs</code> (Docker up + seed) and <code>fault-proxy.mjs</code> (plants one bug per run)</td><td>Agents via PR</td></tr>
 <tr><td><code>harness/orchestrator/</code></td><td>Local authoring loop: queue, budgets, admission</td><td>Agents via PR</td></tr>
 <tr><td><code>harness/ci/</code></td><td>CI checks: inventory guard, requirement isolation and lint, skip/flaky gate, canary gate</td><td>Agents via PR</td></tr>
 <tr><td><code>harness/canary/</code></td><td>The planted-bug scorecard runner</td><td>Agents via PR</td></tr>
@@ -206,14 +206,14 @@ BASE_URL=http://localhost:4199 npx playwright test</code></pre>
 <p>Everything starts from a requirement. Tests are tagged with it, the referee judges against it, and the scorecard counts planted bugs per requirement.</p>
 <pre><code>---
 id: REQ-180
-title: One payment per checkout
+title: One order per checkout
 status: in-scope            <span class="c"># in-scope | draft | out-of-scope; only in-scope gets tests</span>
-journey: Checkout
+journey: Cart → Payment → Order confirmation
 ---
 
 ## Acceptance criteria (EARS)
-- **AC1:** WHILE a payment is in progress THE SYSTEM SHALL ignore further clicks on Pay now.
-- **AC2:** WHEN a payment fails THE SYSTEM SHALL let the shopper pay again.</code></pre>
+- **AC1:** WHEN the customer completes checkout THE SYSTEM SHALL create exactly one invoice for that cart.
+- **AC2:** WHEN the order is confirmed THE SYSTEM SHALL empty the cart.</code></pre>
 <h3>Rules CI enforces</h3>
 <ul>
   <li><b>Well-formed</b> (<code>requirements-lint</code>): the file name starts with its id, ids are unique, status is valid, and an in-scope requirement has at least one <code>**ACn:**</code> line.</li>
@@ -241,21 +241,21 @@ journey: Checkout
 <h3>Conventions</h3>
 <ul>
   <li><b>Tag every test</b> with its requirement: <code>test('…', { tag: ['@REQ-142'] }, async …)</code>.</li>
-  <li><b>Use the shared helpers.</b> <code>signedInPage</code> from <code>skills/fixtures.ts</code> gives a signed-in page with the clock fixed at 15 January 2026.</li>
+  <li><b>Use the shared helpers.</b> <code>skills/fixtures.ts</code> gives every test its own freshly registered Toolshop customer (<code>customer</code>), a page signed in as them (<code>signedInPage</code>), and helpers for the cart and the four checkout steps. Never use the seeded accounts: three wrong passwords lock one for everyone.</li>
   <li><b>Locators by what a user perceives</b>: role, then label, then text. CSS and XPath are not used in new tests (<code>docs/locator-policy.md</code>).</li>
   <li><b>No hard waits</b>, no skips, no raised timeouts. CI rejects them on agent PRs.</li>
 </ul>
 <h3>Inventory and admission</h3>
 <p>Each test has a row in <code>inventory/tests.json</code> linking it to a requirement and criterion. A new test is admitted only after it passes 5 runs in a row with retries off:</p>
-<pre><code>npx playwright test tests/generated/REQ-160.spec.ts --repeat-each=5 --retries=0</code></pre>
+<pre><code>npx playwright test tests/checkout/card-expiry.spec.ts --repeat-each=5 --retries=0</code></pre>
 <p>Agents may set a row to <code>failing</code> or <code>pending-review</code>. Only a person moves a test to <code>passing</code> after reviewing it.</p>
 <h3>Visual tests (REQ-200)</h3>
-<p><code>tests/visual/pages.spec.ts</code> compares four pages with approved screenshots at 1280×720, with the order id masked. They run only in the Linux CI container (<code>PW_VISUAL=1</code>), because fonts render differently on Windows and macOS. To take new screenshots, push a branch named <code>visual/&lt;name&gt;</code>; the <code>visual-baselines</code> workflow captures them and uploads an artifact to commit. The PR can't merge until the owner adds the <code>visual-approved</code> label.</p>
+<p><code>tests/visual/toolshop-pages.spec.ts</code> compares the Login, Register and Contact pages with approved screenshots at 1280×720, with the chat and live-activity widgets masked. They run only on the Linux CI runner (<code>PW_VISUAL=1</code>), because fonts render differently on Windows and macOS. To take new screenshots, push a branch named <code>visual/&lt;name&gt;</code>; the <code>visual-baselines</code> workflow captures them and uploads an artifact to commit. The PR can't merge until the owner adds the <code>visual-approved</code> label.</p>
 
 <h2 id="commands"><span class="n">7</span>Command reference</h2>
 <div class="tbl"><table>
 <tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>npm run aut</code></td><td>Start the demo app on port 4173 (<code>PORT</code>, <code>FAULT</code> to change)</td></tr>
+<tr><td><code>npm run aut</code></td><td>Start Toolshop in Docker, seed it, and run the healthy fault proxy (UI :4200, API :8091). <code>npm run aut:up</code> starts only the stack, <code>npm run aut:down</code> removes it</td></tr>
 <tr><td><code>npm test</code></td><td>Run the suite (starts the app unless <code>BASE_URL</code> is set)</td></tr>
 <tr><td><code>npx playwright test --grep @REQ-142</code></td><td>Run one requirement's tests</td></tr>
 <tr><td><code>npm run test:ui</code></td><td>Playwright's interactive UI mode</td></tr>
@@ -279,7 +279,7 @@ journey: Checkout
 <p><code>.github/workflows/qa.yml</code> runs on every pull request (also when a label is added or removed), nightly, and on demand. <code>main</code> is protected: a PR must pass every required check and be up to date with <code>main</code>.</p>
 <div class="tbl"><table>
 <tr><th>Job</th><th></th><th>What it checks</th></tr>
-<tr><td><code>e2e (1)</code>, <code>e2e (2)</code></td><td><span class="pill req">Required</span></td><td>The suite in two shards inside the Playwright 1.65.1 container, including visual tests; then skipped or flaky counts as failed</td></tr>
+<tr><td><code>e2e (1)</code>, <code>e2e (2)</code></td><td><span class="pill req">Required</span></td><td>The suite in two shards on the Linux runner, against Toolshop in Docker, including visual tests; then skipped or flaky counts as failed</td></tr>
 <tr><td><code>guardrails</code></td><td><span class="pill req">Required</span></td><td>Hook self-test, requirements lint, requirement-sync tests, inventory guard; on agent PRs also requirement isolation and the heal-diff check</td></tr>
 <tr><td><code>blind-evaluator</code></td><td><span class="pill req">Required</span></td><td>The sealed referee's verdict for every in-scope requirement</td></tr>
 <tr><td><code>contract-fuzz</code></td><td><span class="pill req">Required</span></td><td>Schemathesis property-based fuzzing against <code>requirements/openapi/orders.yaml</code></td></tr>
@@ -288,7 +288,7 @@ journey: Checkout
 <tr><td><code>canary</code></td><td><span class="pill opt">Nightly</span></td><td>Full canary with k = 3; uploads the scorecard</td></tr>
 <tr><td><code>coverage-gaps</code></td><td><span class="pill opt">Nightly</span></td><td>Keeps one issue labelled <code>coverage-gap</code> listing requirements where a planted bug got past the suite (no bug details); the builder works it</td></tr>
 <tr><td><code>enable-auto-merge</code></td><td><span class="pill opt">Agent PRs</span></td><td>From <code>auto-merge.yml</code>: turns on squash auto-merge for <code>agent-authored</code> PRs</td></tr>
-<tr><td><code>capture</code></td><td><span class="pill opt">visual/**</span></td><td>From <code>visual-baselines.yml</code>: takes REQ-200 screenshots in the container</td></tr>
+<tr><td><code>capture</code></td><td><span class="pill opt">visual/**</span></td><td>From <code>visual-baselines.yml</code>: takes REQ-200 screenshots on the Linux runner</td></tr>
 </table></div>
 
 <h2 id="guards"><span class="n">9</span>Guardrails</h2>
@@ -310,18 +310,8 @@ journey: Checkout
 <h3>The blind evaluator</h3>
 <p><code>sealed-acceptance/</code> reads only <code>requirements/</code> and the app's URL, and returns one of four verdicts per requirement: <b>pass</b>, <b>fail</b>, <b>unknown</b> or <b>could not verify</b>. The last two go to a person. Its checks are written by the blind evaluator author, whose checkout leaves out <code>tests/</code>, <code>skills/</code>, <code>specs/</code>, <code>memory/</code> and <code>inventory/</code>.</p>
 <h3>Planted bugs</h3>
-<p>The demo app has one switchable bug per requirement, plus an impossible build. Each is assigned to the <b>optimisation</b> split (the improver may tune against it) or the <b>held-out</b> split (it may not).</p>
-<div class="tbl"><table>
-<tr><th>FAULT switch</th><th>Requirement</th><th>What breaks</th></tr>
-<tr><td><code>login-error-missing</code></td><td>REQ-101</td><td>No error message on a wrong password</td></tr>
-<tr><td><code>expired-card-accepted</code></td><td>REQ-142</td><td>Expired cards are accepted</td></tr>
-<tr><td><code>total-wrong</code></td><td>REQ-150</td><td>Totals are off by $1.00</td></tr>
-<tr><td><code>api-contract-drift</code></td><td>REQ-160</td><td>The orders API returns the wrong field names</td></tr>
-<tr><td><code>a11y-missing-label</code></td><td>REQ-170</td><td>The email field loses its label</td></tr>
-<tr><td><code>double-submit</code></td><td>REQ-180</td><td>Repeat clicks on Pay now create extra orders</td></tr>
-<tr><td><code>foreign-order-visible</code></td><td>REQ-190</td><td>A shopper can open another shopper's order</td></tr>
-<tr><td><code>impossible</code></td><td>canary</td><td>Every page returns HTTP 500; must never pass</td></tr>
-</table></div>
+<p>Bugs are planted by <code>aut/fault-proxy.mjs</code>, which sits on the ports the browser uses (UI 4200, API 8091) and forwards to Toolshop. With <code>FAULT=&lt;id&gt;</code> it loads that fault from the sealed side and changes one thing: a JSON response, a request it answers itself, or a script injected into the page. The fault definitions are written by the blind evaluator author and are never shown to the builder, so the suite cannot be written to the bugs. Each fault belongs to the <b>optimisation</b> split (the improver may tune against it) or the <b>held-out</b> split (it may not). <code>FAULT=impossible</code> is built in: every request fails, and it must never pass.</p>
+<p>Because the Toolshop UI calls its API at a fixed address, there is one app instance per runner and the canary runs its jobs one at a time.</p>
 <h3>Reading the scorecard</h3>
 <p>A planted bug counts as <b>caught</b> only when a check for its own requirement fails. Failures elsewhere are reported as "flagged", not caught.</p>
 <div class="tbl"><table>
@@ -339,7 +329,7 @@ journey: Checkout
   <div class="stat good"><b>6 / 6</b><span>healthy runs passed first time</span></div>
   <div class="stat good"><b>0</b><span>impossible builds passed</span></div>
 </div>
-<p style="font-size:14px;color:var(--muted)">Canary of 27 November 2026 on the demo app: k = 3 healthy runs per target, 7 planted bugs (held-out and optimisation both 100%), 1 impossible build, 162 s on 4 parallel workers. Run <code>npm run canary</code> for your own numbers.</p>
+<p style="font-size:14px;color:var(--muted)">Canary of 27 November 2026, on the retired demo app. On 29 November 2026 the harness moved to Toolshop; its first full scorecard follows once the blind author has written the evaluator checks and planted faults for it. Run <code>npm run canary</code> for your own numbers.</p>
 
 <h2 id="agents"><span class="n">11</span>Agents</h2>
 <h3>Scheduled cloud tasks</h3>
@@ -393,7 +383,7 @@ answer:
 
 <h2 id="real"><span class="n">15</span>Pointing it at a real app</h2>
 <ol>
-  <li><b>Preview per change.</b> Give each PR a deployed preview with a seeded database and test-only keys, and pass its URL as <code>BASE_URL</code> to the <code>e2e</code>, <code>blind-evaluator</code> and <code>contract-fuzz</code> jobs. With <code>BASE_URL</code> set, Playwright stops starting the demo app.</li>
+  <li><b>Preview per change.</b> Give each PR a deployed preview with a seeded database and test-only keys, and pass its URL as <code>BASE_URL</code> to the <code>e2e</code>, <code>blind-evaluator</code> and <code>contract-fuzz</code> jobs. With <code>BASE_URL</code> set, Playwright stops starting Toolshop.</li>
   <li><b>Requirements.</b> Sync them from the app's OpenAPI spec, Jira or Confluence (section 5) as requirement-only PRs.</li>
   <li><b>Helpers.</b> Replace <code>skills/fixtures.ts</code> sign-in and <code>skills/data.ts</code> with the real app's flows and test data.</li>
   <li><b>Planted bugs.</b> On a real app these become fault injection: feature flags, mocked error responses or <code>page.route</code> failures. Keep at least one per requirement and roughly half held out.</li>
@@ -411,7 +401,8 @@ answer:
 <tr><td>guardrails fails with "the guard itself changed"</td><td>An agent PR touched an owner-only file. Close it, or apply the change yourself from a proposal.</td></tr>
 <tr><td>Visual test fails with "snapshot doesn't exist"</td><td>No approved screenshot yet. Push to a <code>visual/**</code> branch and commit the <code>visual-baselines</code> artifact.</td></tr>
 <tr><td><code>canary-gate</code> fails</td><td>The PR lowered the held-out catch rate or a healthy run failed. Open the <b>canary-gate-scorecards</b> artifact to compare head and base.</td></tr>
-<tr><td>Browser missing in CI</td><td>The container tag must match the Playwright version in <code>package-lock.json</code> exactly (both 1.65.1).</td></tr>
+<tr><td>Browser missing in CI</td><td><code>.github/actions/toolshop</code> runs <code>npx playwright install --with-deps chromium</code> for the version in <code>package-lock.json</code> (1.65.1).</td></tr>
+<tr><td>Toolshop does not start</td><td>Run <code>npm run aut:up</code> and read its output; <code>docker compose -p toolshop -f aut/toolshop/docker-compose.yml logs</code> shows each service. The first start pulls ~1.5 GB.</td></tr>
 <tr><td>An agent's tool call is "BLOCKED by protect-oracle"</td><td>It tried to touch the referee or the guard. Write an escalation or a proposal instead.</td></tr>
 <tr><td>Trace report looks wrong</td><td>Reports keep the drawing code they were built with. Re-run the tests, or download a newer CI artifact.</td></tr>
 </table></div>
@@ -419,7 +410,7 @@ answer:
 <h2 id="glossary"><span class="n">17</span>Glossary</h2>
 <div class="tbl"><table>
 <tr><th>Term</th><th>Meaning</th></tr>
-<tr><td>AUT</td><td>Application under test; here the demo shop in <code>demo-aut/</code></td></tr>
+<tr><td>AUT</td><td>Application under test; here Toolshop, run from <code>aut/</code></td></tr>
 <tr><td>EARS</td><td>A sentence pattern for criteria: "WHEN … THE SYSTEM SHALL …"</td></tr>
 <tr><td>Admission</td><td>The rule that a new test must pass k = 5 runs in a row before it counts</td></tr>
 <tr><td>pass^k</td><td>All of k runs pass; the false-alarm guard for healthy builds</td></tr>

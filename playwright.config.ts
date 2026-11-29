@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// BASE_URL points the suite at any deployed AUT (e.g. a per-PR preview).
-// Without it, Playwright starts the demo AUT for you.
-const baseURL = process.env.BASE_URL ?? 'http://localhost:4173';
-const useDemoAut = !process.env.BASE_URL;
+// The app under test is Toolshop (aut/), reached through the fault proxy: UI :4200, API :8091.
+// BASE_URL points the suite at an AUT that is already running (CI starts it, and so does the canary).
+// Without it, Playwright starts Toolshop in Docker for you (aut/start.mjs --serve).
+const baseURL = process.env.BASE_URL ?? 'http://localhost:4200';
+const startAut = !process.env.BASE_URL;
 
 export default defineConfig({
   testDir: './tests',
@@ -38,18 +39,18 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', testIgnore: /[\\/]visual[\\/]/, use: { ...devices['Desktop Chrome'] } },
-    // REQ-200 screenshots: only in the Linux CI container that took the baselines (PW_VISUAL=1 there).
+    // REQ-200 screenshots: only on the Linux CI runner that took the baselines (PW_VISUAL=1 there).
     // Elsewhere the project is left out, not skipped, so fonts that differ never fail a local run.
     ...(process.env.PW_VISUAL === '1'
       ? [{ name: 'visual', testMatch: /[\\/]visual[\\/].*\.spec\.ts$/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } }]
       : []),
   ],
-  webServer: useDemoAut
+  webServer: startAut
     ? {
-        command: 'node demo-aut/server.mjs',
-        url: `${baseURL}/api/health`,
+        command: 'node aut/start.mjs --serve',
+        url: 'http://localhost:8091/__aut/health',
         reuseExistingServer: !process.env.CI,
-        timeout: 30_000,
+        timeout: 15 * 60_000, // first run pulls the Toolshop images
       }
     : undefined,
 });

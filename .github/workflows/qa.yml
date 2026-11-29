@@ -11,26 +11,27 @@ concurrency:
   group: qa-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  # Replace the demo AUT with your per-PR preview: seeded DB, test-only keys, TTL, health-poll.
-  # Then pass its URL to the jobs below as BASE_URL / --url.
+# The app under test is Toolshop (aut/), run in Docker on each runner by .github/actions/toolshop and reached
+# through the fault proxy: UI http://localhost:4200, API http://localhost:8091. Jobs run on the runner itself
+# (not in the Playwright container) because they need Docker.
 
+jobs:
   e2e:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.65.1-noble
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci
+      - uses: ./.github/actions/toolshop
       - name: Deterministic suite (required check)
         run: npx playwright test --shard=${{ matrix.shard }}/2
         env:
+          BASE_URL: http://localhost:4200
           PW_JSON_OUTPUT: reports/results-${{ matrix.shard }}.json
-          PW_VISUAL: '1' # REQ-200 screenshots run only in this container
+          PW_VISUAL: '1' # REQ-200 screenshots run only on this runner
           # Optional trace export: set these repository secrets to send one trace per run (empty = off).
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -43,7 +44,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-${{ matrix.shard }}
-          path: reports/
+          path: |
+            reports/
+            fault-proxy.log
           retention-days: 14
 
   trace-report:
@@ -88,8 +91,8 @@ jobs:
       - run: npm ci
       - name: Requirement sync (unit tests, and end to end against the mock Jira/Confluence)
         run: node --test "scripts/requirements-sync/*.test.mjs"
-      - name: CI check tests (canary gate)
-        run: node --test "harness/ci/*.test.mjs"
+      - name: CI check tests (canary gate, coverage gaps, fault proxy)
+        run: node --test "harness/ci/*.test.mjs" "aut/*.test.mjs"
       - name: Inventory guard (only status may change, unless the requirement changed)
         run: node harness/ci/inventory-guard.mjs
         env:
@@ -110,13 +113,14 @@ jobs:
     # The PR may not make the scorecard worse than its base branch (docs/autonomy-plan.md).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - run: npm ci
+      - uses: ./.github/actions/toolshop
+        with:
+          proxy: 'false'
       - name: Canary on the PR
         run: |
           rm -f scorecard/latest.json
@@ -133,6 +137,8 @@ jobs:
           rm -f scorecard/latest.json
           node harness/canary/run-canary.mjs --k 2 || true
           cp scorecard/latest.json /tmp/base.json || true
+        env:
+          PW_VISUAL: '1'
       - name: Held-out score and healthy TNR must not drop
         run: node harness/ci/canary-gate.mjs --base /tmp/base.json --head /tmp/head.json
       - uses: actions/upload-artifact@v4
@@ -146,19 +152,14 @@ jobs:
 
   blind-evaluator:
     # In production this job lives in the SEALED repo with its own token and receives only
-    # the requirements bundle + the preview URL.
+    # the requirements bundle + the app URL.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.65.1-noble
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci
-      - name: Start demo AUT (replace with preview URL)
-        run: |
-          node demo-aut/server.mjs &
-          npx --yes wait-on http://localhost:4173/api/health
+      - uses: ./.github/actions/toolshop
       - name: Acceptance verdicts (required check)
-        run: node sealed-acceptance/evaluator/run-evaluator.mjs --requirements requirements --url http://localhost:4173
+        run: node sealed-acceptance/evaluator/run-evaluator.mjs --requirements requirements --url http://localhost:4200
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -166,32 +167,30 @@ jobs:
           path: sealed-acceptance/out/
 
   contract-fuzz:
-    # Property-based run against the frozen OpenAPI contract (roadmap Phase 3).
+    # Property-based run against the frozen OpenAPI contract (REQ-160).
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/toolshop
         with:
-          node-version: 22
+          browsers: 'false'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install "schemathesis>=4.34,<5"
-      - name: Start demo AUT (replace with preview URL)
-        run: |
-          node demo-aut/server.mjs &
-          npx --yes wait-on http://localhost:4173/api/health
-      - name: Schemathesis against requirements/openapi/orders.yaml (required check)
+      - name: Schemathesis against requirements/openapi/products.yaml (required check)
         run: npm run contract:fuzz
 
   canary:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci
+      - uses: ./.github/actions/toolshop
+        with:
+          proxy: 'false'
       - name: Planted bugs + impossible builds + healthy pass^k
         run: node harness/canary/run-canary.mjs --k 3
         env:

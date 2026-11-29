@@ -1,0 +1,28 @@
+type: aut_bug
+requirement_id: REQ-170
+status: open
+raised: 2026-11-29
+test: tests/a11y/toolshop-a11y.spec.ts (known issues KI-1..KI-3 are allowed only where listed)
+
+summary: |
+  Toolshop has automatically detectable WCAG A/AA violations on every
+  page; REQ-170 lists them as known issues so the check stays meaningful.
+
+  - KI-1 button-name: the show/hide password button on Login and Register
+    has no accessible name.
+  - KI-2 label-content-name-mismatch: the language selector (every page)
+    and the cart link (named "cart", shows only the item count).
+  - KI-3 list: invalid list markup in the password rules on Register and
+    the category filters on Home.
+
+  Any other violation, or one of these appearing somewhere new, fails
+  REQ-170. Toolshop is third-party: these can be reported upstream
+  (github.com/testsmith-io/practice-software-testing), not fixed here.
+
+evidence: |
+  axe-core 4.10, tags wcag2a wcag2aa wcag21a wcag21aa wcag22aa, against
+  /auth/login, /auth/register, /contact, / and /checkout on 2026-11-29.
+
+answer:
+  decision:   # a) accept the known issues as listed  b) report upstream and keep them listed  c) treat as failures (REQ-170 goes red)
+  notes: |

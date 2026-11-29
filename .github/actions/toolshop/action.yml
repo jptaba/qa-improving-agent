@@ -1,0 +1,37 @@
+name: Toolshop AUT
+description: >-
+  Node, npm ci, Playwright's Chromium, and Toolshop (the app under test) running in Docker with a freshly
+  seeded database. With proxy=true the healthy fault proxy is started too (UI :4200, API :8091).
+inputs:
+  proxy:
+    description: Start the healthy fault proxy in the background
+    default: 'true'
+  browsers:
+    description: Install Playwright's Chromium and its OS dependencies
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci
+      shell: bash
+    - name: Playwright Chromium
+      if: inputs.browsers == 'true'
+      run: npx playwright install --with-deps chromium
+      shell: bash
+    - name: Start Toolshop (Docker) and seed it
+      run: node aut/start.mjs
+      shell: bash
+    - name: Fault proxy (healthy)
+      if: inputs.proxy == 'true'
+      shell: bash
+      run: |
+        nohup node aut/fault-proxy.mjs > fault-proxy.log 2>&1 &
+        for i in $(seq 1 60); do
+          if node -e "fetch('http://localhost:8091/__aut/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then exit 0; fi
+          sleep 2
+        done
+        cat fault-proxy.log; exit 1

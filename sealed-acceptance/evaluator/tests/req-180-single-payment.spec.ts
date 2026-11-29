@@ -1,58 +1,57 @@
+// REQ-180 One order per checkout (Toolshop). Derived from the requirement text only.
 import { test, expect } from '@playwright/test';
-import { signIn } from './support';
+import { API, addToCartUI, bearer, checkoutWithCard, money, openCart, registerCustomer, signInUI } from './support';
 
-// REQ-180 One payment per Pay now.
+async function invoicesOf(request: import('@playwright/test').APIRequestContext, c: Awaited<ReturnType<typeof registerCustomer>>) {
+  const res = await request.get(`${API}/invoices`, { headers: bearer(c) });
+  expect(res.status()).toBe(200);
+  return (await res.json()).data as Array<{ id: string; invoice_number: string; total: number }>;
+}
 
 test.describe('REQ-180', () => {
-  test('AC1: no second payment can be submitted while one is in progress', { tag: ['@REQ-180'] }, async ({ page }) => {
-    await signIn(page, 'buyer');
-    let posts = 0;
-    let release!: () => void;
-    const gate = new Promise<void>((r) => (release = r));
-    await page.route('**/api/orders', async (route) => {
-      if (route.request().method() !== 'POST') return route.continue();
-      posts += 1;
-      await gate; // hold the first payment "in progress"
-      await route.continue();
-    });
+  test('REQ-180 AC1: one checkout creates exactly one invoice, listed in My account › Invoices and by GET /invoices', { tag: ['@REQ-180'] }, async ({ page, request }) => {
+    const c = await registerCustomer(request);
+    await signInUI(page, c);
+    await addToCartUI(page, 'Combination Pliers', 2);
+    await openCart(page);
+    const number = await checkoutWithCard(page);
 
-    const pay = page.getByRole('button', { name: 'Pay now' });
-    await pay.click();
-    await expect.poll(() => posts).toBe(1);
-    // Try every way a shopper could submit again while the first payment is pending.
-    await pay.click({ force: true, noWaitAfter: true, timeout: 1000 }).catch(() => {});
-    await pay.dblclick({ force: true, noWaitAfter: true, timeout: 1000 }).catch(() => {});
-    await page.locator('#pay').focus().catch(() => {});
-    await pay.focus().catch(() => {});
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Space');
-    await page.evaluate(() => (document.getElementById('pay') as HTMLFormElement).requestSubmit());
-    // Give any (wrongly) triggered duplicate request a chance to reach the network layer.
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 400)));
-    expect(posts, 'only one payment request may be sent while one is in progress').toBe(1);
+    const list = await invoicesOf(request, c);
+    expect(list.map((i) => i.invoice_number), 'invoices through the API').toEqual([number]);
 
-    release();
-    await expect(page).toHaveURL(/\/confirmation\?id=/);
-    expect(posts).toBe(1);
+    await page.goto('/account/invoices');
+    await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: number })).toHaveCount(1);
+    await expect(page.locator('tbody tr')).toHaveCount(1);
   });
 
-  test('AC2: after a failed payment the shopper can pay again', { tag: ['@REQ-180'] }, async ({ page }) => {
-    await signIn(page, 'buyer');
-    let posts = 0;
-    await page.route('**/api/orders', async (route) => {
-      if (route.request().method() !== 'POST') return route.continue();
-      posts += 1;
-      if (posts === 1) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'server_error' }) });
-      return route.continue();
-    });
+  test('REQ-180 AC2: confirming the order empties the cart (no count on the cart link)', { tag: ['@REQ-180'] }, async ({ page, request }) => {
+    const c = await registerCustomer(request);
+    await signInUI(page, c);
+    await addToCartUI(page, 'Combination Pliers', 1);
+    await expect(page.locator('[data-test="cart-quantity"]'), 'cart count before checkout').toHaveText('1');
+    await openCart(page);
+    await checkoutWithCard(page);
+    await expect(page.locator('[data-test="cart-quantity"]')).toHaveCount(0);
+    await page.goto('/');
+    await expect(page.locator('[data-test="nav-menu"]')).toBeVisible();
+    await expect(page.locator('[data-test="cart-quantity"]')).toHaveCount(0);
+  });
 
-    const pay = page.getByRole('button', { name: 'Pay now' });
-    await pay.click();
-    await expect(page.getByRole('alert')).toContainText(/payment failed/i);
-    await expect(pay).toBeEnabled();
-    await pay.click();
-    await expect(page).toHaveURL(/\/confirmation\?id=/);
-    expect(posts).toBe(2);
-    await expect(page.getByText('Order confirmed')).toBeVisible();
+  test('REQ-180 AC3: the invoice total equals the cart Total shown at checkout', { tag: ['@REQ-180'] }, async ({ page, request }) => {
+    const c = await registerCustomer(request);
+    await signInUI(page, c);
+    await addToCartUI(page, 'Combination Pliers', 3);
+    await addToCartUI(page, 'Bolt Cutters', 1);
+    await openCart(page);
+    const shown = (await page.locator('[data-test="cart-total"]').innerText()).trim();
+    expect(shown).toBe(money(14.15 * 3 + 48.41));
+    const number = await checkoutWithCard(page);
+
+    const [invoice] = await invoicesOf(request, c);
+    expect(invoice.invoice_number).toBe(number);
+    expect(money(Number(invoice.total))).toBe(shown);
+    await page.goto('/account/invoices');
+    await expect(page.locator('tbody tr').filter({ hasText: number })).toContainText(shown);
   });
 });
