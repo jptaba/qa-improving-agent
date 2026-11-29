@@ -9,3 +9,5 @@ memory/heal-attempts.json
 .DS_Store
 .playwright-mcp/
 .schemathesis/
+scorecard/coverage-gaps.json
+coverage-gaps-issue.md

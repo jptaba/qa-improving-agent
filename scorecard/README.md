@@ -5,6 +5,7 @@ Written by `npm run canary`.
 - `latest.json`: the most recent scorecard (per target: suite and evaluator)
 - `history.jsonl`: one line per canary run, for trend charts
 - `runs/<timestamp>/`: raw reports (git-ignored)
+- `coverage-gaps.json`: written by `npm run canary:gaps`, the requirements where a planted fault got past the suite
 
 | Metric | Meaning | Target |
 | --- | --- | --- |
@@ -25,3 +26,19 @@ npm run canary -- --only evaluator   # one target only
 npm run canary -- --faults total-wrong,impossible
 ```
 Each scenario gets its own app instance, port and artifacts folder, so parallel runs can't interfere.
+
+## Coverage gaps (feeds the builder)
+`npm run canary:gaps` reads `latest.json` and lists, per requirement, the planted faults the suite did not
+catch on that requirement's own tests, and whether the blind evaluator caught them. It never prints fault
+ids, splits or what a fault does, so the builder closes a gap from the requirement text alone.
+
+Every night the `coverage-gaps` CI job (after `canary`) keeps one GitHub issue labelled `coverage-gap` in
+step with this list: it opens the issue when a gap appears, updates it, and closes it once the suite catches
+everything. The daily builder works that issue before writing tests for new requirements.
+
+Telling the builder that a *held-out* fault's requirement has a gap spends a little of that fault's value
+as an unseen test: once the builder covers it, it no longer measures generalisation. The blind author keeps
+planting new held-out faults, so the held-out set renews itself.
+
+REQ-200 (visual) faults are only catchable with `PW_VISUAL=1` in the Playwright container. A local
+canary outside the container reports them as gaps; the nightly one does not.

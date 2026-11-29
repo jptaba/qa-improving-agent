@@ -201,3 +201,28 @@ jobs:
         with:
           name: scorecard
           path: scorecard/
+
+  coverage-gaps:
+    # Turns the nightly scorecard into one open issue (label coverage-gap) listing the requirements where a
+    # planted fault got past the suite. The daily builder reads it. Fault ids and splits are never posted.
+    needs: canary
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: scorecard
+          path: canary-out
+      - name: Coverage gaps from the scorecard
+        run: node harness/canary/coverage-gaps.mjs --scorecard canary-out/latest.json --out canary-out/coverage-gaps.json
+      - name: Open, update or close the coverage-gap issue
+        run: node harness/ci/sync-coverage-issue.mjs --gaps canary-out/coverage-gaps.json
+        env:
+          GH_TOKEN: ${{ github.token }}
