@@ -60,7 +60,8 @@ async function withAut(fault, fn) {
   const exited = new Promise((r) => child.on('exit', r));
   try {
     if (!(await waitForHealthy(HEALTH, 30_000))) {
-      const last = stderr.trim().split(/\r?\n/).pop();
+      const lines = stderr.trim().split(/\r?\n/);
+      const last = lines.find((l) => /Error:/.test(l))?.trim() ?? lines.pop();
       throw new Error(`fault proxy (FAULT=${fault || 'none'}) did not become healthy${last ? `: ${last}` : ''}`);
     }
     // A leftover proxy on these ports would also answer healthy. Make sure it is the process we just started.
