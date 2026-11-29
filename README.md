@@ -44,6 +44,11 @@ npm run orchestrate:no-agents  # deterministic steps only
 npm run orchestrate            # full loop: needs Claude Code CLI (`claude`) installed and signed in
 ```
 
+**Samples and the project zip.** [`samples/`](samples/README.md) has a sample requirement to feed the loop
+(REQ-210, product search) and the output of real runs: a healthy run, a run that catches a planted demo bug,
+and a contract fuzz. `qa-improving-agent.zip` is the whole project plus those outputs; rebuild it with
+`npm run zip` (add `-- --runs` to regenerate the outputs first, with Toolshop running).
+
 ---
 
 ## How it fits together
