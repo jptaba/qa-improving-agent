@@ -1,6 +1,6 @@
 {
   "_comment": "Control-plane settings. The guard (harness/hooks/, this file) stays human-owned; see docs/autonomy-plan.md.",
-  "baseUrl": "http://localhost:4173",
+  "baseUrl": "http://localhost:4200",
   "admission": {
     "passK": 5
   },
