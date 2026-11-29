@@ -21,6 +21,7 @@ services:
     command: bash -c "ng serve --host 0.0.0.0 --port 4200"
   web:
     image: testsmith/practice-software-testing-web
+    platform: linux/arm64 # published for arm64 only; CI runs it under QEMU (.github/actions/toolshop)
     ports:
       - 127.0.0.1:8092:80
     depends_on:

@@ -22,6 +22,10 @@ runs:
       if: inputs.browsers == 'true'
       run: npx playwright install --with-deps chromium
       shell: bash
+    # Toolshop's web (nginx) image is published for linux/arm64 only; QEMU lets the amd64 runner run it.
+    - uses: docker/setup-qemu-action@v3
+      with:
+        platforms: arm64
     - name: Start Toolshop (Docker) and seed it
       run: node aut/start.mjs
       shell: bash
