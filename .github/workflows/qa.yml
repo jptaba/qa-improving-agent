@@ -91,7 +91,7 @@ jobs:
       - run: npm ci
       - name: Requirement sync (unit tests, and end to end against the mock Jira/Confluence)
         run: node --test "scripts/requirements-sync/*.test.mjs"
-      - name: CI check tests (canary gate, coverage gaps, fault proxy)
+      - name: CI check tests (canary gate, shard merge, coverage gaps, fault proxy)
         run: node --test "harness/ci/*.test.mjs" "aut/*.test.mjs"
       - name: Inventory guard (only status may change, unless the requirement changed)
         run: node harness/ci/inventory-guard.mjs
@@ -109,36 +109,63 @@ jobs:
           BASE_REF: origin/${{ github.base_ref }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
 
-  canary-gate:
-    # The PR may not make the scorecard worse than its base branch (docs/autonomy-plan.md).
+  canary-shard:
+    # The canary for canary-gate, split over runners: Toolshop runs on fixed ports, so one machine can only
+    # test one planted bug at a time. Each runner starts its own Toolshop and runs every 4th job of the PR's
+    # (head) or the base branch's canary. The base side runs the base branch's own runner and checks.
     if: github.event_name == 'pull_request'
+    name: canary (${{ matrix.side }} ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [head, base]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ matrix.side == 'base' && github.base_ref || '' }}
       - uses: ./.github/actions/toolshop
         with:
           proxy: 'false'
-      - name: Canary on the PR
+      - name: Canary shard
+        # A base branch whose runner predates --shard ignores it and runs everything; merge-shards accepts that.
         run: |
           rm -f scorecard/latest.json
-          node harness/canary/run-canary.mjs --k 2 || true
-          cp scorecard/latest.json /tmp/head.json || true
+          node harness/canary/run-canary.mjs --k 2 --shard ${{ matrix.shard }}/4 || true
+          mkdir -p canary-shard
+          cp scorecard/latest.json canary-shard/${{ matrix.side }}-${{ matrix.shard }}.json || true
         env:
           PW_VISUAL: '1'
-      - name: Canary on the base branch
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: canary-shard-${{ matrix.side }}-${{ matrix.shard }}
+          path: |
+            canary-shard/
+            scorecard/runs/
+
+  canary-gate:
+    # The PR may not make the scorecard worse than its base branch (docs/autonomy-plan.md).
+    # Runs even when a shard failed, so a missing shard fails this required check instead of skipping it.
+    if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+    needs: canary-shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: canary-shard-*
+          path: shards
+      - name: Merge the shard scorecards (every shard must be there)
         run: |
-          git worktree add /tmp/base origin/${{ github.base_ref }}
-          cd /tmp/base
-          npm ci || npm install --no-audit --no-fund
-          npx playwright install chromium
-          rm -f scorecard/latest.json
-          node harness/canary/run-canary.mjs --k 2 || true
-          cp scorecard/latest.json /tmp/base.json || true
-        env:
-          PW_VISUAL: '1'
+          node harness/canary/merge-shards.mjs --out /tmp/head.json shards/canary-shard-head-*/canary-shard/*.json
+          node harness/canary/merge-shards.mjs --out /tmp/base.json shards/canary-shard-base-*/canary-shard/*.json
       - name: Held-out score and healthy TNR must not drop
         run: node harness/ci/canary-gate.mjs --base /tmp/base.json --head /tmp/head.json
       - uses: actions/upload-artifact@v4
@@ -148,7 +175,6 @@ jobs:
           path: |
             /tmp/head.json
             /tmp/base.json
-            scorecard/runs/
 
   blind-evaluator:
     # In production this job lives in the SEALED repo with its own token and receives only

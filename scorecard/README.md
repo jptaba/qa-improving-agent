@@ -25,7 +25,12 @@ npm run canary -- --timeouts default # use normal timeouts if your AUT is slow (
 npm run canary -- --only evaluator   # one target only
 npm run canary -- --faults total-wrong,impossible
 ```
-The app under test is Toolshop in Docker, started and seeded once per canary run (`aut/start.mjs`). Each scenario then starts the fault proxy (`aut/fault-proxy.mjs`) with its own `FAULT` and gets its own artifacts folder. The browser-facing ports are fixed (UI 4200, API 8091), so scenarios run one at a time.
+The app under test is Toolshop in Docker, started and seeded once per canary run (`aut/start.mjs`). Each scenario then starts the fault proxy (`aut/fault-proxy.mjs`) with its own `FAULT` and gets its own artifacts folder. The browser-facing ports are fixed (UI 4200, API 8091), so scenarios run one at a time on one machine.
+
+To go faster, split the scenarios over machines: `npm run canary -- --shard 2/4` runs every 4th scenario
+(starting with the 2nd) and writes a partial `latest.json`, and `node harness/canary/merge-shards.mjs --out merged.json shard-*.json`
+combines the shards into one scorecard, scored as if it had run on one machine. The merge fails if a shard is
+missing. The PR gate does this: `canary-gate` merges 4 head and 4 base shards, each on its own runner.
 
 ## Coverage gaps (feeds the builder)
 `npm run canary:gaps` reads `latest.json` and lists, per requirement, the planted faults the suite did not
