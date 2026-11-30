@@ -12,3 +12,4 @@ memory/heal-attempts.json
 scorecard/coverage-gaps.json
 coverage-gaps-issue.md
 fault-proxy.log
+samples/output/
