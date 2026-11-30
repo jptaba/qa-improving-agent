@@ -7,7 +7,6 @@
       "Edit(./.claude/settings.local.json)",
       "Edit(./harness/hooks/**)",
       "Edit(./harness/config.json)",
-      "Bash(gh pr merge:*)",
       "Bash(curl:*)",
       "Bash(wget:*)"
     ]
