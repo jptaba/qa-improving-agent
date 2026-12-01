@@ -1,0 +1,23 @@
+{
+  "_comment": "Proposed additions from explorer run 2026-12-01. Merge by human or improver.",
+  "routes": [
+    { "path": "/auth/forgot-password", "name": "Forgot password", "auth": false, "new": true, "elements": ["heading Forgot Password"] },
+    { "path": "/category/<slug>", "name": "Category listing", "auth": false, "new": true, "elements": ["heading Category: <name>"] },
+    { "path": "/privacy", "name": "Privacy policy", "auth": false, "new": true, "elements": [] },
+    { "path": "/admin", "name": "Admin (redirects to /auth/login when anonymous at /admin/dashboard)", "auth": true, "new": true, "elements": [] },
+    { "path": "/account/profile", "name": "Profile (anonymous -> /auth/login)", "auth": true, "new": true, "elements": [] },
+    { "path": "/account/favorites", "name": "Favorites (anonymous -> /auth/login)", "auth": true, "new": true, "elements": [] },
+    { "path": "/account/messages", "name": "Messages (anonymous -> /auth/login)", "auth": true, "new": true, "elements": [] },
+    { "path": "/product/<unknown id>", "name": "Unknown product: page shell with only 'Related products', no not-found message (API answers 404)", "auth": false, "new": true, "elements": ["heading Related products"] },
+    { "path": "<any unknown path>", "name": "Unknown paths redirect to / (e.g. /nonexistent, /orders/1, /checkout/confirmation/1)", "auth": false, "new": true, "elements": [] }
+  ],
+  "api": [
+    "GET /users/me, /users/logout, /users/refresh (bearer)",
+    "POST /users/forgot-password, /users/change-password",
+    "GET /brands, /categories, /categories/tree, /favorites (auth)",
+    "POST /messages (message max 250 chars)",
+    "GET /users, /reports/* (customer gets 403)",
+    "OPTIONS /products → 204 Allow: GET, POST, QUERY"
+  ],
+  "notes": ["Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.", "GET /postcode-lookup returns an address for any country/postcode, even country=XX.", "Registration accepts <script> in first_name (stored as is).", "/checkout headless-chromium run crashed the browser once in the sandbox (environmental, not confirmed)."]
+}
