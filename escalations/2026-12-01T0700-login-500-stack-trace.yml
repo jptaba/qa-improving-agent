@@ -1,0 +1,26 @@
+type: unclear_requirement   # also an aut_bug: server error with internal details leaked
+requirement_id: REQ-101
+status: open
+raised: 2026-12-01
+test: none yet
+summary: |
+  POST /users/login with an array or object as email answers 500 and the
+  body contains a PHP stack trace with server file paths.
+
+  A sign-in request with bad input should be refused (401 or 422), not
+  crash. The response exposes /var/www/app/Services/UserService.php line 53
+  and the full trace. REQ-101 covers sign-in but has no criterion for
+  malformed input, so a person must decide whether to add one.
+  Toolshop is third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  POST http://localhost:8091/users/login
+    {"email":["a@example.com"],"password":["x"]}
+  → 500 {"message":"Array to string conversion","exception":"ErrorException",
+         "file":"/var/www/app/Services/UserService.php","line":53,"trace":[...]}
+  Same for {"email":{"a":1},"password":"x"}. A string email with an array
+  password gives 401 and {} gives 401 "Invalid login request" (both fine).
+
+answer:
+  decision:
+  notes: |

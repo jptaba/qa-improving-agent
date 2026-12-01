@@ -1,0 +1,27 @@
+type: aut_bug
+requirement_id: REQ-142
+status: open
+raised: 2026-12-01
+test: none yet
+summary: |
+  POST /payment/check answers "Payment was successful" with an empty body
+  or an unknown payment method.
+
+  REQ-142 AC2 says the success message follows a valid credit card. The API
+  also approves a request with no payment method and no details at all, so
+  the check only validates fields when payment_method is credit-card.
+  The order is not created by this call alone, but the page relies on this
+  answer to move to the second Confirm. Toolshop is third-party: this can
+  be reported upstream, not fixed here.
+
+evidence: |
+  POST http://localhost:8091/payment/check  {}
+  → 200 {"message":"Payment was successful"}
+  POST http://localhost:8091/payment/check  {"payment_method":"bogus"}
+  → 200 {"message":"Payment was successful"}
+  Control: {"payment_method":"credit-card","payment_details":{"expiration_date":"01/2001"}}
+  → 422 credit card number field is required.
+
+answer:
+  decision:
+  notes: |
