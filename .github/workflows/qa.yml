@@ -91,7 +91,7 @@ jobs:
       - run: npm ci
       - name: Requirement sync (unit tests, and end to end against the mock Jira/Confluence)
         run: node --test "scripts/requirements-sync/*.test.mjs"
-      - name: CI check tests (canary gate, shard merge, coverage gaps, fault proxy)
+      - name: CI check tests (canary gate, canary scope, shard merge, coverage gaps, fault proxy)
         run: node --test "harness/ci/*.test.mjs" "aut/*.test.mjs"
       - name: Inventory guard (only status may change, unless the requirement changed)
         run: node harness/ci/inventory-guard.mjs
@@ -109,28 +109,84 @@ jobs:
           BASE_REF: origin/${{ github.base_ref }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
 
+  canary-scope:
+    # Decides what canary-gate has to run:
+    #  - run: false when every changed file is docs, samples or hand-offs (harness/ci/canary-scope.mjs, taken
+    #    from the BASE commit so a PR can't widen its own skip list);
+    #  - baseline_run: the canary-baseline run that already scored the base commit, if there is one, so the
+    #    base side doesn't have to run again.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+      base_sha: ${{ steps.scope.outputs.base_sha }}
+      baseline_run: ${{ steps.baseline.outputs.run_id }}
+      sides: ${{ steps.baseline.outputs.run_id && '["head"]' || '["head","base"]' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        name: Does this PR need the canary?
+        run: |
+          BASE_SHA=$(git rev-parse HEAD^1)   # the PR is checked out as a merge commit onto the base tip
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          git diff --name-only "$BASE_SHA" HEAD > /tmp/changed.txt
+          if git show "$BASE_SHA:harness/ci/canary-scope.mjs" > /tmp/canary-scope.mjs 2>/dev/null; then
+            RUN=$(node /tmp/canary-scope.mjs /tmp/changed.txt)
+          else
+            RUN=true; echo "base commit has no canary-scope.mjs yet: running the canary"
+          fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+      - id: baseline
+        name: Saved scorecard for the base commit?
+        if: steps.scope.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ steps.scope.outputs.base_sha }}
+        run: |
+          ID=$(gh api "repos/$REPO/actions/artifacts?name=canary-main-$BASE_SHA&per_page=10" \
+               -q '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty' || true)
+          if [ -z "$ID" ]; then echo "no saved baseline for $BASE_SHA: the base side runs here"; exit 0; fi
+          # Only trust it if canary-baseline.yml made it on main for exactly this commit (never a PR run).
+          WHO=$(gh api "repos/$REPO/actions/runs/$ID" -q '[.event, .path, .head_branch, .head_sha] | join(" ")' || true)
+          read -r EVENT WPATH BRANCH SHA <<< "$WHO"
+          if { [ "$EVENT" = push ] || [ "$EVENT" = workflow_dispatch ]; } \
+             && [ "$WPATH" = .github/workflows/canary-baseline.yml ] && [ "$BRANCH" = main ] && [ "$SHA" = "$BASE_SHA" ]; then
+            echo "using the saved baseline from run $ID"
+            echo "run_id=$ID" >> "$GITHUB_OUTPUT"
+          else
+            echo "ignoring artifact from run $ID ($WHO): not canary-baseline on main for this commit"
+          fi
+
   canary-shard:
     # The canary for canary-gate, split over runners: Toolshop runs on fixed ports, so one machine can only
     # test one planted bug at a time. Each runner starts its own Toolshop and runs every 4th job of the PR's
-    # (head) or the base branch's canary. The base side runs the base branch's own runner and checks.
-    if: github.event_name == 'pull_request'
+    # (head) or the base commit's canary. The base side runs the base commit's own runner and checks, and is
+    # left out when canary-baseline already scored that commit.
+    needs: canary-scope
+    if: needs.canary-scope.outputs.run == 'true'
     name: canary (${{ matrix.side }} ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        side: [head, base]
+        side: ${{ fromJSON(needs.canary-scope.outputs.sides) }}
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.side == 'base' && github.base_ref || '' }}
+          ref: ${{ matrix.side == 'base' && needs.canary-scope.outputs.base_sha || '' }}
       - uses: ./.github/actions/toolshop
         with:
           proxy: 'false'
       - name: Canary shard
-        # A base branch whose runner predates --shard ignores it and runs everything; merge-shards accepts that.
+        # A base commit whose runner predates --shard ignores it and runs everything; merge-shards accepts that.
         run: |
           rm -f scorecard/latest.json
           node harness/canary/run-canary.mjs --k 2 --shard ${{ matrix.shard }}/4 || true
@@ -147,29 +203,59 @@ jobs:
             scorecard/runs/
 
   canary-gate:
-    # The PR may not make the scorecard worse than its base branch (docs/autonomy-plan.md).
-    # Runs even when a shard failed, so a missing shard fails this required check instead of skipping it.
+    # The PR may not make the scorecard worse than its base commit (docs/autonomy-plan.md).
+    # Runs even when a shard failed or was skipped, so a problem fails this required check instead of skipping it.
     if: ${{ github.event_name == 'pull_request' && !cancelled() }}
-    needs: canary-shard
+    needs: [canary-scope, canary-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     steps:
+      - name: Scope decided?
+        if: needs.canary-scope.result != 'success'
+        run: |
+          echo "canary-scope did not finish (${{ needs.canary-scope.result }}), so nothing was checked."
+          exit 1
+      - name: Nothing that can change the score
+        if: needs.canary-scope.outputs.run == 'false'
+        run: echo "canary-gate passed without running the canary - this PR only changes docs, samples or hand-offs."
       - uses: actions/checkout@v4
+        if: needs.canary-scope.outputs.run == 'true'
       - uses: actions/setup-node@v4
+        if: needs.canary-scope.outputs.run == 'true'
         with:
           node-version: 22
       - uses: actions/download-artifact@v4
+        if: needs.canary-scope.outputs.run == 'true'
         with:
           pattern: canary-shard-*
           path: shards
+      - uses: actions/download-artifact@v4
+        if: needs.canary-scope.outputs.run == 'true' && needs.canary-scope.outputs.baseline_run != ''
+        with:
+          name: canary-main-${{ needs.canary-scope.outputs.base_sha }}
+          run-id: ${{ needs.canary-scope.outputs.baseline_run }}
+          github-token: ${{ github.token }}
+          path: baseline
       - name: Merge the shard scorecards (every shard must be there)
+        if: needs.canary-scope.outputs.run == 'true'
+        env:
+          BASELINE_RUN: ${{ needs.canary-scope.outputs.baseline_run }}
         run: |
           node harness/canary/merge-shards.mjs --out /tmp/head.json shards/canary-shard-head-*/canary-shard/*.json
-          node harness/canary/merge-shards.mjs --out /tmp/base.json shards/canary-shard-base-*/canary-shard/*.json
+          if [ -n "$BASELINE_RUN" ]; then
+            echo "base: saved scorecard from canary-baseline run $BASELINE_RUN"
+            cp baseline/main.json /tmp/base.json
+          else
+            node harness/canary/merge-shards.mjs --out /tmp/base.json shards/canary-shard-base-*/canary-shard/*.json
+          fi
       - name: Held-out score and healthy TNR must not drop
+        if: needs.canary-scope.outputs.run == 'true'
         run: node harness/ci/canary-gate.mjs --base /tmp/base.json --head /tmp/head.json
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.canary-scope.outputs.run == 'true' }}
         with:
           name: canary-gate-scorecards
           path: |

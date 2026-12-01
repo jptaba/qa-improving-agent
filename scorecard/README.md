@@ -32,6 +32,15 @@ To go faster, split the scenarios over machines: `npm run canary -- --shard 2/4`
 combines the shards into one scorecard, scored as if it had run on one machine. The merge fails if a shard is
 missing. The PR gate does this: `canary-gate` merges 4 head and 4 base shards, each on its own runner.
 
+`canary-gate` also avoids work it doesn't need:
+- **Docs-only PRs skip the canary.** If every changed file is docs, samples or hand-offs
+  (`harness/ci/canary-scope.mjs`, read from the base commit so a PR can't widen its own list), the check passes
+  without running. Any other file, including a new one, runs the full canary.
+- **`main` is scored once per commit, not once per PR.** `.github/workflows/canary-baseline.yml` runs the
+  canary on each new `main` commit and saves it as the artifact `canary-main-<sha>` (kept 30 days). A PR
+  whose base is that commit compares against it and runs only its own 4 shards. If there is no saved baseline,
+  or it didn't come from that workflow on `main`, the PR runs the base side itself as before.
+
 ## Coverage gaps (feeds the builder)
 `npm run canary:gaps` reads `latest.json` and lists, per requirement, the planted faults the suite did not
 catch on that requirement's own tests, and whether the blind evaluator caught them. It never prints fault
