@@ -1,0 +1,67 @@
+name: canary-baseline
+
+# Runs the canary on each new main commit, once, with main's own code, and saves the scorecard as the
+# artifact canary-main-<sha>. canary-gate (qa.yml) compares PRs against it instead of re-running main's
+# canary on every PR. If it isn't there (still running, expired, failed), canary-gate runs main itself.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: canary-baseline-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  shard:
+    name: baseline (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/toolshop
+        with:
+          proxy: 'false'
+      - name: Canary shard
+        run: |
+          rm -f scorecard/latest.json
+          node harness/canary/run-canary.mjs --k 2 --shard ${{ matrix.shard }}/4 || true
+          mkdir -p canary-shard
+          cp scorecard/latest.json canary-shard/main-${{ matrix.shard }}.json || true
+        env:
+          PW_VISUAL: '1'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: baseline-shard-${{ matrix.shard }}
+          path: |
+            canary-shard/
+            scorecard/runs/
+
+  save:
+    needs: shard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: baseline-shard-*
+          path: shards
+      - name: Merge the shards (every shard must be there, or no baseline is saved)
+        run: node harness/canary/merge-shards.mjs --out baseline/main.json shards/baseline-shard-*/canary-shard/*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: canary-main-${{ github.sha }}
+          path: baseline/main.json
+          retention-days: 30
