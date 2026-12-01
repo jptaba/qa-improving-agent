@@ -91,7 +91,7 @@ jobs:
       - run: npm ci
       - name: Requirement sync (unit tests, and end to end against the mock Jira/Confluence)
         run: node --test "scripts/requirements-sync/*.test.mjs"
-      - name: CI check tests (canary gate, canary scope, shard merge, coverage gaps, fault proxy)
+      - name: CI check tests (canary gate, canary scope, shard merge, coverage gaps, report extras, fault proxy)
         run: node --test "harness/ci/*.test.mjs" "aut/*.test.mjs"
       - name: Inventory guard (only status may change, unless the requirement changed)
         run: node harness/ci/inventory-guard.mjs

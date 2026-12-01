@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // Folders whose contents no check, test, fault or runner reads.
-const SAFE_DIRS = ['docs/', 'samples/', 'escalations/', 'proposals/', 'memory/', 'evidence/', 'scorecard/', 'reports/latest/'];
+const SAFE_DIRS = ['docs/', 'samples/', 'escalations/', 'proposals/', 'memory/', 'evidence/', 'scorecard/', 'reports/latest/', 'agent-sessions/'];
 // Single files at the repo root.
 const SAFE_FILES = new Set(['README.md', 'AGENTS.md', 'LICENSE', '.gitignore', 'qa-improving-agent.zip']);
 

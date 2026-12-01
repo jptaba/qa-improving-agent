@@ -68,11 +68,23 @@ pre.err{border-left:3px solid var(--fail)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .muted{color:var(--muted)}
 code{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.sub{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+.kpis.mini{margin-top:6px;grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}.kpis.mini .kpi b{font-size:18px}
+.kpi span.chip{color:#fff;font-size:12px;text-transform:none;letter-spacing:0}
+.kpi.warn b{color:var(--fail)}
+svg.trend{width:100%;height:140px;display:block}
+svg.trend text{fill:var(--muted);font-size:10px}
+svg.trend .grid{stroke:var(--line)}
+.chip.pr_opened{background:var(--pass)}.chip.no_changes,.chip.unknown{background:var(--skip)}.chip.blocked{background:var(--flaky)}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0}
+[hidden]{display:none!important}
 @media (max-width:640px){.step{grid-template-columns:minmax(0,1fr) 64px}.step .w{display:none}td.hide-sm,th.hide-sm{display:none}}
 `;
 
 const js = String.raw`
 const RUNS = JSON.parse(document.getElementById('data').textContent);
+const EXTRAS = JSON.parse(document.getElementById('extras').textContent);
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ms = (v) => (v < 1000 ? Math.round(v) + ' ms' : v < 60000 ? (v / 1000).toFixed(v < 10000 ? 2 : 1) + ' s' : Math.floor(v / 60000) + ' m ' + Math.round((v % 60000) / 1000) + ' s');
@@ -232,13 +244,85 @@ document.addEventListener('input', (e) => {
   const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos);
 });
 
+// Health: canary scorecards (aggregate numbers only)
+const pct = (v) => (v === null || v === undefined ? '–' : Math.round(v * 100) + '%');
+function trendSvg(points, series) {
+  const W = 600, H = 140, L = 34, R = 8, T = 8, B = 20;
+  const n = points.length, x = (i) => L + (n < 2 ? (W - L - R) / 2 : (i / (n - 1)) * (W - L - R)), y = (v) => T + (1 - v) * (H - T - B);
+  let g = '';
+  for (const v of [0, 0.5, 1]) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 4) + '" y="' + (y(v) + 3) + '" text-anchor="end">' + v * 100 + '%</text>';
+  const lab = [0, n - 1].filter((v, i, a) => a.indexOf(v) === i);
+  for (const i of lab) g += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="' + (n < 2 ? 'middle' : i ? 'end' : 'start') + '">' + esc(String(points[i].at).slice(0, 10)) + '</text>';
+  for (const sr of series) {
+    const pts = points.map((p, i) => [i, sr.get(p)]).filter((q) => q[1] !== null && q[1] !== undefined);
+    if (pts.length > 1) g += '<polyline fill="none" stroke="' + sr.color + '" stroke-width="2" points="' + pts.map((q) => x(q[0]).toFixed(1) + ',' + y(q[1]).toFixed(1)).join(' ') + '"/>';
+    for (const q of pts) g += '<circle cx="' + x(q[0]).toFixed(1) + '" cy="' + y(q[1]).toFixed(1) + '" r="3" fill="' + sr.color + '"><title>' + esc(sr.label + ' ' + String(points[q[0]].at).slice(0, 10) + ': ' + pct(q[1])) + '</title></circle>';
+  }
+  return '<svg class="trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Canary trend">' + g + '</svg>' +
+    '<div class="legend">' + series.map((sr) => '<span><i style="background:' + sr.color + '"></i>' + esc(sr.label) + '</span>').join('') + '</div>';
+}
+function drawHealth() {
+  const h = EXTRAS.health;
+  if (!h) return;
+  const tiles = (t) => !t ? '<p class="muted">Not scored.</p>' : '<div class="kpis mini">' +
+    kpi(t.tpr_holdout === 1 ? 'pass' : 'fail', 'Held-out bugs caught', pct(t.tpr_holdout)) + kpi('', 'All bugs caught', pct(t.tpr_all)) +
+    kpi(t.tnr === 1 ? 'pass' : 'fail', 'Healthy runs pass', pct(t.tnr)) + kpi(t.impossible_green ? 'warn' : 'pass', 'Impossible passed', t.impossible_green ?? '–') +
+    kpi(t.errors ? 'warn' : '', 'Job errors', t.errors ?? '–') + '</div>';
+  const L = h.latest;
+  let html = '<p class="note">Nightly canary of ' + esc(String(L.at).slice(0, 16).replace('T', ' ')) + ' UTC: planted bugs, impossible builds and ' + (L.k ?? '?') + ' healthy runs per target.</p>' +
+    '<div class="grid2"><div><div class="sub">Builder suite</div>' + tiles(L.targets.suite) + '</div><div><div class="sub">Blind evaluator</div>' + tiles(L.targets.evaluator) + '</div></div>';
+  if (h.trend.length) html += '<div class="sub">Trend (one point per night)</div>' + trendSvg(h.trend, [
+    { label: 'suite: held-out caught', color: 'var(--accent)', get: (p) => p.targets.suite?.tpr_holdout },
+    { label: 'suite: all caught', color: 'var(--c-hook)', get: (p) => p.targets.suite?.tpr_all },
+    { label: 'suite: healthy pass', color: 'var(--pass)', get: (p) => p.targets.suite?.tnr },
+    { label: 'evaluator: held-out caught', color: 'var(--flaky)', get: (p) => p.targets.evaluator?.tpr_holdout },
+  ]);
+  html += '<div class="sub">Coverage gaps (requirements where a planted bug got past the suite)</div>' + (h.gaps.length
+    ? '<div class="scroll"><table><thead><tr><th>Requirement</th><th class="num">Not caught</th><th class="num hide-sm">Nothing failed</th><th class="num hide-sm">Only other tests failed</th><th>Blind evaluator catches it</th></tr></thead><tbody>' +
+      h.gaps.map((g) => '<tr data-req="' + esc(g.requirement_id) + '"><td><span class="tag">' + esc(g.requirement_id) + '</span> ' + esc(g.title ?? '') + '</td><td class="num">' + g.uncaught + '</td><td class="num hide-sm">' + g.missed + '</td><td class="num hide-sm">' + g.collateral_only + '</td><td>' +
+        (!g.referee_checked ? 'not run' : g.referee_catches ? 'yes, ' + g.referee_catches + ' of ' + g.referee_checked : 'no') + '</td></tr>').join('') + '</tbody></table></div>'
+    : '<p class="muted">None: the suite caught every planted bug on its own requirement.</p>');
+  $('#health').innerHTML = html;
+  $('#health-panel').hidden = false;
+}
+// Agents: one row per agent session (scripts/agent-session/record.mjs)
+const big = (v) => (v === null || v === undefined ? '–' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(v));
+function drawAgents() {
+  const list = EXTRAS.agents;
+  if (!list) return;
+  const latest = new Map();
+  for (const s of list) if (!latest.has(s.role)) latest.set(s.role, s);
+  let html = '<div class="kpis mini">' + ['explorer', 'builder', 'improver', 'blind-author'].map((r) => {
+    const s = latest.get(r);
+    return '<div class="kpi"><b style="font-size:15px">' + (s ? '<span class="chip ' + esc(s.outcome) + '">' + esc(s.outcome.replace('_', ' ')) + '</span>' : '<span class="muted">no record</span>') + '</b><span>' + esc(r) + (s ? ' · ' + esc(String(s.started_at).slice(0, 10)) : '') + '</span></div>';
+  }).join('') + '</div>';
+  html += list.length ? '<div class="scroll" style="margin-top:12px"><table><thead><tr><th>When (UTC)</th><th>Agent</th><th>Outcome</th><th class="num">Turns</th><th class="num">Tool calls</th><th class="num hide-sm">Tool errors</th><th class="num hide-sm">Tokens in / out</th><th class="num">Time</th><th>What it did</th></tr></thead><tbody>' +
+    list.map((s) => {
+      const calls = Object.entries(s.tool_calls).sort((a, b) => b[1] - a[1]);
+      const total = calls.reduce((a, c) => a + c[1], 0);
+      const dur = Date.parse(s.ended_at) - Date.parse(s.started_at);
+      const tin = (s.tokens.input ?? 0) + (s.tokens.cache_read ?? 0) + (s.tokens.cache_write ?? 0);
+      return '<tr><td>' + esc(String(s.started_at).slice(0, 16).replace('T', ' ')) + '</td><td>' + esc(s.role) + (s.model ? '<small class="muted" style="display:block">' + esc(s.model) + '</small>' : '') + '</td><td><span class="chip ' + esc(s.outcome) + '">' + esc(s.outcome.replace('_', ' ')) + '</span></td>' +
+        '<td class="num">' + (s.turns ?? '–') + '</td><td class="num" title="' + esc(calls.map((c) => c[0] + ' ' + c[1]).join(', ')) + '">' + (s.transcript_found ? total : '–') + '</td><td class="num hide-sm">' + (s.tool_errors ?? '–') + '</td>' +
+        '<td class="num hide-sm">' + (s.transcript_found ? big(tin) + ' / ' + big(s.tokens.output) : '–') + '</td><td class="num">' + (dur > 0 ? ms(dur) : '–') + '</td><td>' +
+        (s.pr ? '<a href="' + esc(s.pr) + '">PR #' + esc(s.pr.split('/').pop()) + '</a> ' : '') + esc(s.summary ?? '') +
+        s.requirement_ids.map((r) => ' <span class="tag" data-req="' + esc(r) + '">' + esc(r) + '</span>').join('') +
+        (s.blockers.length ? '<small class="muted" style="display:block">Blocked by: ' + esc(s.blockers.join('; ')) + '</small>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<p class="muted">No agent sessions recorded in the last 14 days.</p>';
+  html += '<p class="note">Turns, tool calls and tokens come from each session&#39;s own transcript; the summary is the agent&#39;s own words. Hover a tool-call count for the breakdown.</p>';
+  $('#agents').innerHTML = html;
+  $('#agents-panel').hidden = false;
+}
+
+drawHealth(); drawAgents();
 drawTimeline(); drawRequirements(); drawTests();
 const firstBad = tests.find((t) => t.state === 'failed') ?? tests.find((t) => t.state === 'flaky');
 if (firstBad) { state.sel = firstBad.id; drawTests(); drawDetail(); }
 `;
 
-export function renderTraceReport(runs) {
+export function renderTraceReport(runs, extras = {}) {
   const data = JSON.stringify(runs).replace(/</g, '\\u003c');
+  const extra = JSON.stringify({ health: extras.health ?? null, agents: extras.agents ?? null }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -251,6 +335,8 @@ export function renderTraceReport(runs) {
 <main>
 <header id="head"></header>
 <section class="kpis" id="kpis"></section>
+<section class="panel" id="health-panel" hidden><h2>Health</h2><div id="health"></div></section>
+<section class="panel" id="agents-panel" hidden><h2>Agents</h2><div id="agents"></div></section>
 <section class="panel"><h2>Timeline</h2><div class="scroll"><div class="timeline" id="timeline"></div></div>
 <div class="legend"><span><i style="background:var(--pass)"></i>passed</span><span><i style="background:var(--fail)"></i>failed</span><span><i style="background:var(--flaky)"></i>passed on retry</span><span><i style="background:var(--skip)"></i>skipped</span><span>Click a bar for its steps.</span></div></section>
 <section class="panel"><h2>By requirement</h2><div class="scroll" id="reqs"></div></section>
@@ -258,6 +344,7 @@ export function renderTraceReport(runs) {
 <section id="detail"></section>
 </main>
 <script type="application/json" id="data">${data}</script>
+<script type="application/json" id="extras">${extra}</script>
 <script>${js}</script>
 </body>
 </html>
