@@ -1,0 +1,77 @@
+name: test-report
+
+# Every night, runs the suite on main and commits the standalone HTML report to reports/latest/trace-report.html
+# through a PR (branch report/latest, labelled agent-authored so it merges itself once the required checks pass).
+# Only the HTML is committed; the Playwright traces it links to for failed tests are in the run's artifact.
+#
+# Needs the repository secret REPORT_TOKEN: a fine-grained token for this repo with Contents and Pull requests
+# read/write. GitHub's built-in token can't be used: PRs it opens don't start the required checks, so they could
+# never merge.
+on:
+  schedule:
+    - cron: '40 5 * * *' # before the nightly canary (06:17)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-report
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the token is set
+        env:
+          REPORT_TOKEN: ${{ secrets.REPORT_TOKEN }}
+        run: |
+          if [ -z "$REPORT_TOKEN" ]; then
+            echo "::error::Repository secret REPORT_TOKEN is not set (see the comment at the top of test-report.yml)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.REPORT_TOKEN }}
+      - uses: ./.github/actions/toolshop
+      - name: Suite (the report is published whether it passes or fails)
+        id: suite
+        continue-on-error: true
+        run: npx playwright test
+        env:
+          BASE_URL: http://localhost:4200
+          PW_VISUAL: '1'
+      - name: Build reports/latest/trace-report.html
+        run: node harness/reporters/build-trace-report.mjs --out reports/latest/trace-report.html reports/trace-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            reports/
+            test-results/**/trace.zip
+          retention-days: 30
+      - name: Open or update the report PR
+        env:
+          GH_TOKEN: ${{ secrets.REPORT_TOKEN }}
+          OUTCOME: ${{ steps.suite.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if git diff --quiet -- reports/latest/ && [ -z "$(git status --porcelain reports/latest/)" ]; then
+            echo "Report unchanged."; exit 0
+          fi
+          SHA=$(git rev-parse --short HEAD)
+          DAY=$(date -u +%Y-%m-%d)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B report/latest
+          git add reports/latest/trace-report.html
+          git commit -m "Test report $DAY (main $SHA, suite $OUTCOME)"
+          git push --force origin report/latest
+          BODY="Nightly test report for main at $SHA: the suite **$OUTCOME**. Only reports/latest/ changes. Traces for failed tests: $RUN_URL"
+          if [ "$(gh pr list --head report/latest --state open --json number --jq length)" = "0" ]; then
+            gh pr create --base main --head report/latest --title "Test report $DAY" --body "$BODY" --label agent-authored
+          else
+            gh pr edit report/latest --title "Test report $DAY" --body "$BODY"
+          fi
