@@ -31,7 +31,14 @@ const api = await listen((req, res) => {
   res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
   res.end(JSON.stringify(req.url === '/products/1' ? { id: '1', price: 14.15 } : { id: req.url }));
 });
-let port = 47100;
+// Free ports from the OS (fixed numbers could collide with another test file's servers on a busy runner).
+const freePort = () =>
+  new Promise((resolve) => {
+    const s = http.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
 const procs = [];
 after(() => {
   for (const p of procs) p.kill();
@@ -40,8 +47,8 @@ after(() => {
 });
 
 async function proxy(fault) {
-  const UI_PORT = port++;
-  const API_PORT = port++;
+  const UI_PORT = await freePort();
+  const API_PORT = await freePort();
   const child = spawn(process.execPath, ['aut/fault-proxy.mjs'], {
     env: { ...process.env, FAULT: fault, FAULTS_MODULE: faults, UI_PORT, API_PORT, UI_UPSTREAM: `http://127.0.0.1:${ui.address().port}`, API_UPSTREAM: `http://127.0.0.1:${api.address().port}` },
     stdio: 'ignore',
