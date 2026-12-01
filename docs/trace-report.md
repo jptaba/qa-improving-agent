@@ -7,12 +7,23 @@ Every Playwright run writes `reports/trace-report.html`. It is a single file wit
 - **Timeline:** one lane per worker, with one bar per test attempt. Retries that passed are striped. Click a bar to see its steps.
 - **By requirement:** tests, failures, flaky tests and time per `REQ-*` tag. Click a requirement to filter the test list.
 - **Tests:** filter by status, search, and sort by time or attempts.
+- **Health** (nightly report only): the latest canary scorecard for the builder suite and the blind evaluator
+  (held-out and all planted bugs caught, healthy pass rate, impossible builds passed, job errors), a trend chart with
+  one point per night, and the coverage gaps per requirement. Numbers only: no fault ids, splits or fault descriptions.
+- **Agents** (nightly report only): the last 14 days of cloud-agent runs from `agent-sessions/`: outcome, model,
+  turns, tool calls (hover for the breakdown), tool errors, tokens, time, PR link and the agent's one-line summary.
 - **Detail:** each attempt's error and code snippet, and a step waterfall (hooks, fixtures, actions, assertions) with timings. When Playwright kept a trace for a test, the detail also shows that trace file's path, so you can open the full trace with `npx playwright show-trace <path>` or at trace.playwright.dev. The first failing test opens automatically.
 
 ## Where to find it
 - **Locally:** `npx playwright test`, then open `reports/trace-report.html`.
 - **CI:** the `trace-report` job merges both e2e shards into one report. Download the **trace-report** artifact from the run, unzip it and open `trace-report.html`. The Playwright traces it links to are in the same zip.
 - **Merging by hand:** `node harness/reporters/build-trace-report.mjs --out merged.html --dir <folder with trace-report*.json files>`.
+
+- **Latest on `main`, in the repo:** `reports/latest/trace-report.html`, refreshed every night at 09:30 UTC by
+  `.github/workflows/test-report.yml` through a self-merging PR (needs the `REPORT_TOKEN` secret). GitHub shows it
+  as source: download the raw file and open it.
+- **With the extra sections by hand:** add `--scorecards <folder with canary latest.json files>` and/or
+  `--sessions agent-sessions` to the merge command.
 
 ## Settings
 - `TRACE_REPORT_FILE`: where the HTML goes (default `reports/trace-report.html`). The raw data goes next to it as `.json`, which the merge script reads.

@@ -3,17 +3,20 @@ name: test-report
 # Every night, runs the suite on main and commits the standalone HTML report to reports/latest/trace-report.html
 # through a PR (branch report/latest, labelled agent-authored so it merges itself once the required checks pass).
 # Only the HTML is committed; the Playwright traces it links to for failed tests are in the run's artifact.
+# The report also has a Health section (the last 14 nightly canary scorecards, aggregate numbers only) and an
+# Agents section (agent-sessions/*.json, written by each cloud agent at the end of its run).
 #
 # Needs the repository secret REPORT_TOKEN: a fine-grained token for this repo with Contents and Pull requests
 # read/write. GitHub's built-in token can't be used: PRs it opens don't start the required checks, so they could
 # never merge.
 on:
   schedule:
-    - cron: '40 5 * * *' # before the nightly canary (06:17)
+    - cron: '30 9 * * *' # after the nightly canary (06:17) and the agents (06:00, 07:00, 08:00)
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read # download the nightly canary scorecards
 
 concurrency:
   group: test-report
@@ -43,8 +46,18 @@ jobs:
         env:
           BASE_URL: http://localhost:4200
           PW_VISUAL: '1'
+      - name: Nightly canary scorecards (last 14)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p canary-cards
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow qa.yml --event schedule --branch main --limit 14 --json databaseId --jq '.[].databaseId'); do
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n scorecard -D "canary-cards/$id" >/dev/null 2>&1 || echo "run $id has no scorecard"
+          done
       - name: Build reports/latest/trace-report.html
-        run: node harness/reporters/build-trace-report.mjs --out reports/latest/trace-report.html reports/trace-report.json
+        run: >-
+          node harness/reporters/build-trace-report.mjs --out reports/latest/trace-report.html
+          --scorecards canary-cards --sessions agent-sessions reports/trace-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: test-report

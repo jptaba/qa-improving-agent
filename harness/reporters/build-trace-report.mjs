@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderTraceReport } from './trace-report-html.mjs';
+import { buildHealth, readScorecards, readSessions } from './report-extras.mjs';
+import { loadRequirements } from '../lib/requirements.mjs';
 
 const argv = process.argv.slice(2);
 const take = (flag) => {
@@ -19,6 +21,8 @@ const take = (flag) => {
 };
 const out = take('--out') ?? 'reports/trace-report.html';
 const dir = take('--dir');
+const scorecardDir = take('--scorecards');
+const sessionDir = take('--sessions');
 const files = [...argv];
 if (dir) {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /^trace-report.*\.json$/.test(e.name) ? [path.join(d, e.name)] : []));
@@ -38,6 +42,18 @@ const runs = files
   })
   .sort((a, b) => String(a.shard).localeCompare(String(b.shard), undefined, { numeric: true }));
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-fs.writeFileSync(out, renderTraceReport(runs));
+let requirements = [];
+try {
+  requirements = loadRequirements();
+} catch {
+  /* titles are optional */
+}
+const extras = {
+  health: scorecardDir ? buildHealth(readScorecards(scorecardDir), requirements) : null,
+  agents: sessionDir ? readSessions(sessionDir) : null,
+};
+fs.writeFileSync(out, renderTraceReport(runs, extras));
 const tests = runs.reduce((n, r) => n + r.tests.length, 0);
-console.log(`build-trace-report: ${out} (${runs.length} run(s), ${tests} tests)`);
+console.log(`build-trace-report: ${out} (${runs.length} run(s), ${tests} tests` +
+  (scorecardDir ? `, health: ${extras.health ? extras.health.trend.length + ' day(s)' : 'no scorecards'}` : '') +
+  (sessionDir ? `, ${extras.agents.length} agent session(s)` : '') + ')');

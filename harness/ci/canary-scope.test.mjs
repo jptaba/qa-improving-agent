@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { canaryScope } from './canary-scope.mjs';
 
 test('docs, samples and hand-offs only → skip', () => {
-  assert.equal(canaryScope(['README.md', 'docs/roadmap.md', 'samples/README.md', 'escalations/x.yml', 'proposals/p.mjs', 'memory/playbook.md', 'scorecard/README.md', 'reports/latest/trace-report.html', 'qa-improving-agent.zip']).run, false);
+  assert.equal(canaryScope(['README.md', 'docs/roadmap.md', 'samples/README.md', 'escalations/x.yml', 'proposals/p.mjs', 'memory/playbook.md', 'scorecard/README.md', 'reports/latest/trace-report.html', 'agent-sessions/2026-12-01-explorer.json', 'qa-improving-agent.zip']).run, false);
 });
 
 test('anything that tests, checks, plants or runs → run', () => {
