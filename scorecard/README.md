@@ -23,6 +23,7 @@ npm run canary -- --k 3              # healthy runs per target (pass^k)
 npm run canary -- --no-start         # Toolshop is already up and seeded (npm run aut:up)
 npm run canary -- --timeouts default # use normal timeouts if your AUT is slow (fast is for the demo AUT)
 npm run canary -- --only evaluator   # one target only
+npm run canary -- --workers 1        # Playwright workers per suite job (default 2, or CANARY_WORKERS)
 npm run canary -- --faults total-wrong,impossible
 ```
 The app under test is Toolshop in Docker, started and seeded once per canary run (`aut/start.mjs`). Each scenario then starts the fault proxy (`aut/fault-proxy.mjs`) with its own `FAULT` and gets its own artifacts folder. The browser-facing ports are fixed (UI 4200, API 8091), so scenarios run one at a time on one machine.

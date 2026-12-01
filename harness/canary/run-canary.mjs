@@ -16,7 +16,7 @@
 // and combine the shard scorecards with harness/canary/merge-shards.mjs.
 //
 // Usage: node harness/canary/run-canary.mjs [--k 3] [--only suite|evaluator] [--faults id1,id2]
-//                                           [--timeouts fast|default] [--no-start] [--shard 2/4]
+//                                           [--timeouts fast|default] [--no-start] [--shard 2/4] [--workers 2]
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +32,10 @@ const pick = opt('faults', null)?.split(',');
 const PARALLEL = 1;
 if (opt('parallel', null)) console.warn('canary: --parallel is ignored; Toolshop runs on fixed ports, one job at a time.');
 const SHARD = opt('shard', null) ? parseShard(opt('shard', null)) : null;
+// Playwright workers inside each suite job. The fault is fixed for the whole job and every test registers its
+// own customer, so tests can share one Toolshop. If a value overloads the AUT, healthy runs show false alarms
+// (TNR drops) and canary-gate fails; lower it then. --workers 1 is the old one-at-a-time behaviour.
+const WORKERS = Math.max(1, Number(opt('workers', process.env.CANARY_WORKERS ?? 2)) || 1);
 const TIMEOUTS = opt('timeouts', 'fast');
 // Fast timeouts suit a local/demo AUT that answers in milliseconds. Healthy pass^k runs use the same
 // timeouts, so if they are too tight for your AUT the scorecard shows false alarms; then use --timeouts default.
@@ -82,7 +86,7 @@ async function withAut(fault, fn) {
 const targets = {
   async suite(url, tag) {
     const file = path.join(outDir, `suite-${tag}.json`);
-    const code = await runPlaywright(['test', '--retries=0', '--workers=1', '--reporter=json'], {
+    const code = await runPlaywright(['test', '--retries=0', `--workers=${WORKERS}`, '--reporter=json'], {
       env: { ...timeoutEnv, BASE_URL: url, PLAYWRIGHT_JSON_OUTPUT_FILE: file, PW_OUTPUT_DIR: path.resolve(outDir, 'artifacts', `suite-${tag}`) },
       quiet: true,
     });
@@ -122,7 +126,7 @@ for (const f of impossible) for (const t of active) allJobs.push({ kind: 'imposs
 const jobs = SHARD ? shardJobs(allJobs, SHARD.index, SHARD.count) : allJobs;
 
 const t0 = Date.now();
-console.log(`Canary: ${K}× healthy, ${faults.length} planted fault(s), ${impossible.length} impossible build(s); targets: ${active.join(' + ')}; ${jobs.length} jobs${SHARD ? ` (shard ${SHARD.index}/${SHARD.count} of ${allJobs.length})` : ''}, ${PARALLEL} in parallel, ${TIMEOUTS} timeouts\n`);
+console.log(`Canary: ${K}× healthy, ${faults.length} planted fault(s), ${impossible.length} impossible build(s); targets: ${active.join(' + ')}; ${jobs.length} jobs${SHARD ? ` (shard ${SHARD.index}/${SHARD.count} of ${allJobs.length})` : ''}, ${PARALLEL} in parallel, ${WORKERS} suite worker(s), ${TIMEOUTS} timeouts\n`);
 
 async function runJob(job) {
   const start = Date.now();
@@ -155,6 +159,7 @@ await Promise.all(
 const scorecard = buildScorecard(jobs, {
   k: K,
   parallel: PARALLEL,
+  workers: WORKERS,
   timeouts: TIMEOUTS,
   ...(SHARD ? { shard: SHARD } : {}),
   wall_seconds: Number(((Date.now() - t0) / 1000).toFixed(1)),
