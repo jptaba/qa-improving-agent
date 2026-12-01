@@ -287,6 +287,22 @@ function drawHealth() {
 }
 // Agents: one row per agent session (scripts/agent-session/record.mjs)
 const big = (v) => (v === null || v === undefined ? '–' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(v));
+// One line of telemetry under an agent row: slowest tools, failures, API errors, blocked calls.
+function telemetryLine(t) {
+  if (!t) return '';
+  const tools = Object.entries(t.tools);
+  const slow = tools.sort((a, b) => (b[1].total_ms ?? 0) - (a[1].total_ms ?? 0)).slice(0, 3)
+    .map((e) => esc(e[0]) + ' ' + ms(e[1].total_ms ?? 0) + ' (' + e[1].calls + ')').join(', ');
+  const fails = Object.entries(t.tool_error_types).map((e) => esc(e[0]) + ' ' + e[1]).join(', ');
+  const apiErr = Object.entries(t.api_errors).map((e) => esc(e[0]) + ' ×' + e[1]).join(', ');
+  const parts = [];
+  if (slow) parts.push('Most time: ' + slow);
+  if (fails) parts.push('Tool failures: ' + fails);
+  if (apiErr) parts.push('API errors: ' + apiErr);
+  if (t.refusals) parts.push('Refusals: ' + t.refusals);
+  if (t.blocked_tool_calls) parts.push('Blocked calls: ' + t.blocked_tool_calls + ' (' + Object.entries(t.blocked_by).map((e) => esc(e[0]) + ' ' + e[1]).join(', ') + ')');
+  return parts.length ? '<small class="muted" style="display:block">' + parts.join(' · ') + '</small>' : '';
+}
 function drawAgents() {
   const list = EXTRAS.agents;
   if (!list) return;
@@ -296,7 +312,7 @@ function drawAgents() {
     const s = latest.get(r);
     return '<div class="kpi"><b style="font-size:15px">' + (s ? '<span class="chip ' + esc(s.outcome) + '">' + esc(s.outcome.replace('_', ' ')) + '</span>' : '<span class="muted">no record</span>') + '</b><span>' + esc(r) + (s ? ' · ' + esc(String(s.started_at).slice(0, 10)) : '') + '</span></div>';
   }).join('') + '</div>';
-  html += list.length ? '<div class="scroll" style="margin-top:12px"><table><thead><tr><th>When (UTC)</th><th>Agent</th><th>Outcome</th><th class="num">Turns</th><th class="num">Tool calls</th><th class="num hide-sm">Tool errors</th><th class="num hide-sm">Tokens in / out</th><th class="num">Time</th><th>What it did</th></tr></thead><tbody>' +
+  html += list.length ? '<div class="scroll" style="margin-top:12px"><table><thead><tr><th>When (UTC)</th><th>Agent</th><th>Outcome</th><th class="num">Turns</th><th class="num">Tool calls</th><th class="num hide-sm">Tool errors</th><th class="num hide-sm">Tokens in / out</th><th class="num hide-sm">Cost</th><th class="num">Time</th><th>What it did</th></tr></thead><tbody>' +
     list.map((s) => {
       const calls = Object.entries(s.tool_calls).sort((a, b) => b[1] - a[1]);
       const total = calls.reduce((a, c) => a + c[1], 0);
@@ -304,12 +320,12 @@ function drawAgents() {
       const tin = (s.tokens.input ?? 0) + (s.tokens.cache_read ?? 0) + (s.tokens.cache_write ?? 0);
       return '<tr><td>' + esc(String(s.started_at).slice(0, 16).replace('T', ' ')) + '</td><td>' + esc(s.role) + (s.model ? '<small class="muted" style="display:block">' + esc(s.model) + '</small>' : '') + '</td><td><span class="chip ' + esc(s.outcome) + '">' + esc(s.outcome.replace('_', ' ')) + '</span></td>' +
         '<td class="num">' + (s.turns ?? '–') + '</td><td class="num" title="' + esc(calls.map((c) => c[0] + ' ' + c[1]).join(', ')) + '">' + (s.transcript_found ? total : '–') + '</td><td class="num hide-sm">' + (s.tool_errors ?? '–') + '</td>' +
-        '<td class="num hide-sm">' + (s.transcript_found ? big(tin) + ' / ' + big(s.tokens.output) : '–') + '</td><td class="num">' + (dur > 0 ? ms(dur) : '–') + '</td><td>' +
+        '<td class="num hide-sm">' + (s.transcript_found ? big(tin) + ' / ' + big(s.tokens.output) : '–') + '</td><td class="num hide-sm">' + (s.telemetry && s.telemetry.cost_usd !== null ? '$' + s.telemetry.cost_usd.toFixed(2) : '–') + '</td><td class="num">' + (dur > 0 ? ms(dur) : '–') + '</td><td>' +
         (s.pr ? '<a href="' + esc(s.pr) + '">PR #' + esc(s.pr.split('/').pop()) + '</a> ' : '') + esc(s.summary ?? '') +
         s.requirement_ids.map((r) => ' <span class="tag" data-req="' + esc(r) + '">' + esc(r) + '</span>').join('') +
-        (s.blockers.length ? '<small class="muted" style="display:block">Blocked by: ' + esc(s.blockers.join('; ')) + '</small>' : '') + '</td></tr>';
+        (s.blockers.length ? '<small class="muted" style="display:block">Blocked by: ' + esc(s.blockers.join('; ')) + '</small>' : '') + telemetryLine(s.telemetry) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="muted">No agent sessions recorded in the last 14 days.</p>';
-  html += '<p class="note">Turns, tool calls and tokens come from each session&#39;s own transcript; the summary is the agent&#39;s own words. Hover a tool-call count for the breakdown.</p>';
+  html += '<p class="note">Turns, tool calls and tokens come from each session&#39;s own transcript; cost, tool timings, failures and blocked calls from its Claude Code telemetry (when it was on). The summary is the agent&#39;s own words. Hover a tool-call count for the breakdown.</p>';
   $('#agents').innerHTML = html;
   $('#agents-panel').hidden = false;
 }

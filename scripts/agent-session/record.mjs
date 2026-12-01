@@ -10,11 +10,15 @@
 //
 //   --role      explorer | builder | improver | blind-author (blind-author keeps numbers and outcome only)
 //   --outcome   pr_opened | no_changes | blocked | failed
+//   --telemetry <file>  Claude Code telemetry events from scripts/agent-session/otel-sink.mjs
+//               (default <tmpdir>/claude-otel/events.jsonl); adds cost, tool timings and failures, API errors
+//               and blocked tool calls. Missing file → no telemetry section.
 // Never fails the agent's run: on any problem it still writes what it has and exits 0.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_FILE as TELEMETRY_FILE } from './otel-sink.mjs';
 
 const ROLES = ['explorer', 'builder', 'improver', 'blind-author'];
 const OUTCOMES = ['pr_opened', 'no_changes', 'blocked', 'failed'];
@@ -84,7 +88,80 @@ export function summariseTranscript(lines) {
   return { started_at: first, model, turns, subagent_turns: subagentTurns, tool_calls: tools, tool_errors: errors, tokens };
 }
 
-export function buildRecord(args, transcriptLines, now = new Date()) {
+const safeName = (v, max = 60) => (typeof v === 'string' && v ? v.replace(/[^\w:.-]/g, '_').slice(0, max) : null);
+const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number.isFinite(Number(v)) && v !== '' && v !== null ? Number(v) : null);
+
+/**
+ * Claude Code telemetry events (otel-sink.mjs lines) → numbers and tool names only. Prompt, response,
+ * command, path and error-message attributes are never read, even if a content flag was switched on.
+ */
+export function summariseTelemetry(lines) {
+  const tools = {};
+  const errorTypes = {};
+  const apiErrors = {};
+  let cost = 0;
+  let requests = 0;
+  let apiMs = 0;
+  let refusals = 0;
+  let blocked = 0;
+  const blockedBy = {};
+  let events = 0;
+  for (const line of lines) {
+    let e;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const a = e.attributes ?? {};
+    events++;
+    if (e.name === 'api_request') {
+      requests++;
+      cost += n(a.cost_usd) ?? 0;
+      apiMs += n(a.duration_ms) ?? 0;
+    } else if (e.name === 'api_error') {
+      const code = String(n(a.status_code) ?? 'other');
+      apiErrors[code] = (apiErrors[code] ?? 0) + 1;
+    } else if (e.name === 'api_refusal') refusals++;
+    else if (e.name === 'tool_result') {
+      const name = safeName(a.tool_name) ?? 'unknown';
+      const t = (tools[name] ??= { calls: 0, failures: 0, total_ms: 0, max_ms: 0 });
+      const ms = n(a.duration_ms) ?? 0;
+      t.calls++;
+      t.total_ms += ms;
+      t.max_ms = Math.max(t.max_ms, ms);
+      const ok = a.success === true || a.success === 'true';
+      if (!ok) {
+        t.failures++;
+        const type = safeName(a.error_type, 40) ?? 'unknown';
+        errorTypes[type] = (errorTypes[type] ?? 0) + 1;
+      }
+    } else if (e.name === 'tool_decision') {
+      const d = String(a.decision ?? '').toLowerCase();
+      if (d === 'reject' || d === 'deny' || d === 'rejected') {
+        blocked++;
+        const src = safeName(a.source, 30) ?? 'unknown';
+        blockedBy[src] = (blockedBy[src] ?? 0) + 1;
+      }
+    }
+  }
+  if (!events) return null;
+  for (const t of Object.values(tools)) t.total_ms = Math.round(t.total_ms);
+  return {
+    events,
+    cost_usd: Math.round(cost * 10000) / 10000,
+    api_requests: requests,
+    api_seconds: Math.round(apiMs / 1000),
+    api_errors: apiErrors,
+    refusals,
+    tools,
+    tool_error_types: errorTypes,
+    blocked_tool_calls: blocked,
+    blocked_by: blockedBy,
+  };
+}
+
+export function buildRecord(args, transcriptLines, now = new Date(), telemetryLines = null) {
   const role = ROLES.includes(args.role) ? args.role : null;
   if (!role) throw new Error(`--role must be one of ${ROLES.join(', ')}`);
   const outcome = OUTCOMES.includes(args.outcome) ? args.outcome : 'failed';
@@ -102,6 +179,7 @@ export function buildRecord(args, transcriptLines, now = new Date()) {
     tool_errors: t?.tool_errors ?? null,
     tokens: t?.tokens ?? {},
     transcript_found: !!t,
+    telemetry: telemetryLines ? summariseTelemetry(telemetryLines) : null,
     pr: args.pr && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(args.pr) ? args.pr : null,
     requirement_ids: priv ? [] : (args.req ?? '').split(',').map((s) => s.trim()).filter((r) => /^REQ-\d+$/.test(r)),
     summary: priv ? null : (args.summary ?? '').slice(0, 500) || null,
@@ -132,13 +210,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } catch (e) {
     console.error(`agent-session: could not read the transcript (${e.message}); writing the record without it`);
   }
+  let telemetry = null;
   try {
-    const rec = buildRecord(args, lines);
+    const tf = args.telemetry ?? TELEMETRY_FILE;
+    if (fs.existsSync(tf)) telemetry = fs.readFileSync(tf, 'utf8').split('\n').filter(Boolean);
+    else console.error(`agent-session: no telemetry at ${tf} (is otel-sink running and telemetry on?)`);
+  } catch (e) {
+    console.error(`agent-session: could not read telemetry (${e.message})`);
+  }
+  try {
+    const rec = buildRecord(args, lines, new Date(), telemetry);
     const out = args.out ?? path.join('agent-sessions', `${rec.ended_at.slice(0, 10)}-${rec.role}.json`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, JSON.stringify(rec, null, 2) + '\n');
     const calls = Object.values(rec.tool_calls).reduce((x, y) => x + y, 0);
-    console.log(`agent-session: ${out} (${rec.outcome}, ${rec.turns ?? '?'} turns, ${calls} tool calls)`);
+    console.log(`agent-session: ${out} (${rec.outcome}, ${rec.turns ?? '?'} turns, ${calls} tool calls` + (rec.telemetry ? `, $${rec.telemetry.cost_usd}, ${rec.telemetry.events} telemetry events` : ', no telemetry') + ')');
   } catch (e) {
     console.error(`agent-session: ${e.message}`);
   }

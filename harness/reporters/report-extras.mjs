@@ -79,6 +79,31 @@ export function readScorecards(dir) {
 const OUTCOMES = new Set(['pr_opened', 'no_changes', 'blocked', 'failed']);
 const ROLES = new Set(['explorer', 'builder', 'improver', 'blind-author']);
 
+const NAME = /^[\w:.-]{1,60}$/;
+const counts = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => NAME.test(k) && num(v) !== null).slice(0, 30));
+
+/** The telemetry part of a session record (Claude Code OTel events, summarised by record.mjs). */
+export function telemetrySummary(t) {
+  if (!t || typeof t !== 'object') return null;
+  const tools = {};
+  for (const [k, v] of Object.entries(t.tools ?? {}).slice(0, 40)) {
+    if (!NAME.test(k) || !v) continue;
+    tools[k] = { calls: num(v.calls), failures: num(v.failures), total_ms: num(v.total_ms), max_ms: num(v.max_ms) };
+  }
+  return {
+    events: num(t.events),
+    cost_usd: num(t.cost_usd),
+    api_requests: num(t.api_requests),
+    api_seconds: num(t.api_seconds),
+    api_errors: counts(t.api_errors),
+    refusals: num(t.refusals),
+    tools,
+    tool_error_types: counts(t.tool_error_types),
+    blocked_tool_calls: num(t.blocked_tool_calls),
+    blocked_by: counts(t.blocked_by),
+  };
+}
+
 /** One agent-session record (scripts/agent-session/record.mjs), reduced to the fields the report shows. */
 export function sessionSummary(s) {
   if (!s || !ROLES.has(s.role)) return null;
@@ -103,6 +128,7 @@ export function sessionSummary(s) {
     summary: priv ? null : str(s.summary, 500),
     blockers: priv ? [] : (Array.isArray(s.blockers) ? s.blockers : []).map((b) => str(b, 300)).filter(Boolean).slice(0, 5),
     transcript_found: s.transcript_found !== false,
+    telemetry: telemetrySummary(s.telemetry),
   };
 }
 

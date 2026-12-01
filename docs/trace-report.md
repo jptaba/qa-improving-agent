@@ -11,7 +11,9 @@ Every Playwright run writes `reports/trace-report.html`. It is a single file wit
   (held-out and all planted bugs caught, healthy pass rate, impossible builds passed, job errors), a trend chart with
   one point per night, and the coverage gaps per requirement. Numbers only: no fault ids, splits or fault descriptions.
 - **Agents** (nightly report only): the last 14 days of cloud-agent runs from `agent-sessions/`: outcome, model,
-  turns, tool calls (hover for the breakdown), tool errors, tokens, time, PR link and the agent's one-line summary.
+  turns, tool calls (hover for the breakdown), tool errors, tokens, cost, time, PR link and the agent's one-line summary,
+  plus a line from Claude Code's own telemetry when it was on: where the time went per tool, tool failures by type,
+  API errors and blocked tool calls (see `agent-sessions/README.md`).
 - **Detail:** each attempt's error and code snippet, and a step waterfall (hooks, fixtures, actions, assertions) with timings. When Playwright kept a trace for a test, the detail also shows that trace file's path, so you can open the full trace with `npx playwright show-trace <path>` or at trace.playwright.dev. The first failing test opens automatically.
 
 ## Where to find it
