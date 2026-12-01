@@ -75,6 +75,7 @@ export function mergeShards(cards) {
   return buildScorecard(jobs, {
     k: first.k,
     parallel: first.parallel,
+    ...(first.workers ? { workers: first.workers } : {}),
     timeouts: first.timeouts,
     shards: count,
     wall_seconds: Math.max(...cards.map((c) => c.wall_seconds ?? 0)),
