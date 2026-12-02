@@ -76,7 +76,8 @@ code{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--s
 svg.trend{width:100%;height:140px;display:block}
 svg.trend text{fill:var(--muted);font-size:10px}
 svg.trend .grid{stroke:var(--line)}
-.chip.pr_opened{background:var(--pass)}.chip.no_changes,.chip.unknown{background:var(--skip)}.chip.blocked{background:var(--flaky)}.chip.over,.chip.failed_run{background:var(--fail)}
+.chip.pr_opened{background:var(--pass)}.chip.no_changes,.chip.unknown{background:var(--skip)}.chip.blocked{background:var(--flaky)}
+.story{border:1px solid var(--line);border-radius:8px;margin-top:6px}.story>summary,.story-head{display:grid;grid-template-columns:minmax(200px,3fr) 80px repeat(6,minmax(70px,1fr));gap:8px;padding:8px 10px;align-items:center;cursor:pointer}.story-head{color:var(--muted);font-size:12px;cursor:default;margin-top:6px}.story .num,.story-head .num{text-align:right;font-variant-numeric:tabular-nums}.story[open]>summary{border-bottom:1px solid var(--line);background:var(--soft)}.story-body{padding:4px 12px 12px}.facts{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:8px 0}details.run{margin-top:4px;font-size:12px}details.run>summary{cursor:pointer}table.jobs{margin:4px 0 8px 16px;font-size:12px}.who{font-size:12px;padding:0 6px;border-radius:6px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}.longwait{color:var(--flaky);font-weight:600}tr.nohover{cursor:default}.story.other>summary{display:block}@media (max-width:700px){.story>summary,.story-head{grid-template-columns:1fr 1fr}}.chip.over,.chip.failed_run{background:var(--fail)}
 .note{font-size:13px;color:var(--muted);margin:6px 0 0}
 [hidden]{display:none!important}
 @media (max-width:640px){.step{grid-template-columns:minmax(0,1fr) 64px}.step .w{display:none}td.hide-sm,th.hide-sm{display:none}}
@@ -391,7 +392,83 @@ function drawAgents() {
   $('#agents-panel').hidden = false;
 }
 
-drawHealth(); drawAgents();
+// Stories: per requirement, every step from the requirement landing to the canary catching its bugs (harness/reporters/story-data.mjs)
+const dur = (s) => {
+  if (s === null || s === undefined) return '–';
+  if (s < 60) return Math.round(s) + ' s';
+  if (s < 3600) return Math.floor(s / 60) + ' m ' + String(Math.round(s % 60)).padStart(2, '0') + ' s';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ' + String(Math.round((s % 3600) / 60)).padStart(2, '0') + ' m';
+  return Math.floor(s / 86400) + ' d ' + Math.round((s % 86400) / 3600) + ' h';
+};
+const when = (at) => (at ? esc(String(at).slice(5, 16).replace('T', ' ')) : '–');
+const prLink = (p) => (p ? '<a href="https://github.com/' + esc(EXTRAS.stories.repo || '') + '/pull/' + p + '">#' + p + '</a>' : '');
+const prA = (p) => '<a href="' + esc(p.url) + '">#' + p.number + '</a>';
+const who = (a) => '<span class="who who-' + esc(String(a).replace(/[^a-z-]/g, '')) + '">' + esc(a) + '</span>';
+const concl = (c) => '<span class="chip ' + (c === 'success' ? 'passed' : c === 'failure' ? 'failed' : c === 'cancelled' || c === 'skipped' ? 'skipped' : 'flaky') + '">' + esc(c ?? '?') + '</span>';
+function jobsTable(runs) {
+  return runs.map((r) => '<details class="run"><summary>' + concl(r.conclusion) + ' <a href="' + esc(r.url) + '">' + esc(r.workflow) + '</a> · ' + esc(r.event) + (r.attempt > 1 ? ' · attempt ' + r.attempt : '') + ' · ' + when(r.started_at) + ' · <b>' + dur(r.seconds) + '</b>' +
+    (r.jobs.length ? ' · ' + r.jobs.length + ' jobs, ' + dur(r.jobs.reduce((n, j) => n + (j.seconds ?? 0), 0)) + ' runner time' : '') + '</summary>' +
+    (r.jobs.length ? '<table class="jobs"><thead><tr><th>Job</th><th>Result</th><th>Started</th><th class="num">Took</th></tr></thead><tbody>' +
+      r.jobs.slice().sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))).map((j) => '<tr><td>' + esc(j.name) + '</td><td>' + concl(j.conclusion) + '</td><td>' + when(j.started_at) + '</td><td class="num">' + dur(j.seconds) + '</td></tr>').join('') + '</tbody></table>'
+      : '<p class="muted">Job timings not fetched for this run.</p>') + '</details>').join('');
+}
+function prsTable(prs, showWhy) {
+  return '<div class="scroll"><table><thead><tr><th>PR</th><th>What</th><th>Who</th>' + (showWhy ? '<th>Linked by</th>' : '') + '<th>Opened</th><th>Merged</th><th class="num">Open for</th><th class="num">CI wall</th><th class="num">CI runner</th></tr></thead><tbody>' +
+    prs.map((p) => '<tr class="nohover"><td>' + prA(p) + '</td><td>' + (p.title ? esc(p.title) : '<span class="muted">sealed checks</span>') + (p.shared_with ? '<small class="muted" style="display:block">shared with ' + p.shared_with + ' other stor' + (p.shared_with === 1 ? 'y' : 'ies') + '</small>' : '') +
+      (p.ci.runs.length ? jobsTable(p.ci.runs) : '') + '</td><td>' + who(p.actor) + '</td>' + (showWhy ? '<td>' + esc((p.linked_by ?? []).join(', ')) + '</td>' : '') + '<td>' + when(p.opened_at) + '</td><td>' + (p.merged_at ? when(p.merged_at) : p.closed_at ? '<span class="muted">closed</span>' : '<span class="muted">open</span>') + '</td><td class="num">' + dur(p.open_seconds) +
+      '</td><td class="num">' + dur(p.ci.wall_seconds) + '</td><td class="num">' + (p.ci.jobs_measured ? dur(p.ci.runner_seconds) : '–') + '</td></tr>').join('') + '</tbody></table></div>';
+}
+function storyDetail(s) {
+  const inv = Object.entries(s.tests.inventory).map((e) => e[1] + ' ' + esc(e[0])).join(', ') || 'none';
+  let h = '<div class="facts"><span><b>Added</b> ' + when(s.added_at) + '</span><span><b>Last changed</b> ' + when(s.changed_at) + '</span><span><b>Tests</b> ' + s.tests.files.length + ' file(s), ' + s.tests.files.reduce((n, f) => n + f.tagged, 0) + ' tagged tests; inventory: ' + inv + '</span>' +
+    '<span><b>Specs</b> ' + (s.specs.length ? s.specs.map((f) => esc(f.file)).join(', ') : 'none') + '</span><span><b>First night fully caught</b> ' + when(s.first_caught_at) + '</span><span><b>Lead time</b> ' + dur(s.lead_seconds) + ' (last change → first night the suite caught every planted bug)</span></div>';
+  if (s.tests.files.length) h += '<div class="sub">Test files</div><div class="scroll"><table><thead><tr><th>File</th><th class="num">Tagged tests</th><th>First commit</th><th>Last commit</th></tr></thead><tbody>' +
+    s.tests.files.map((f) => '<tr class="nohover"><td>' + esc(f.file) + '</td><td class="num">' + f.tagged + '</td><td>' + when(f.first_at) + '</td><td>' + when(f.last_at) + '</td></tr>').join('') + '</tbody></table></div>';
+  h += '<div class="sub">Every step (' + s.timeline.length + '), oldest first</div><div class="scroll"><table><thead><tr><th>When (UTC)</th><th>Step</th><th>Who</th><th class="num">Took</th><th class="num">Waited before</th><th>Detail</th></tr></thead><tbody>' +
+    s.timeline.map((e) => '<tr class="nohover"><td>' + when(e.at) + '</td><td>' + esc(e.kind) + (e.kind === 'nightly canary' ? ' <span class="chip ' + (e.ok ? 'passed' : 'failed') + '">' + (e.ok ? 'all caught' : 'missed') + '</span>' : '') + '</td><td>' + who(e.actor) + '</td><td class="num">' + dur(e.seconds) +
+      '</td><td class="num' + (e.wait_seconds > 6 * 3600 ? ' longwait' : '') + '">' + (e.wait_seconds ? dur(e.wait_seconds) : '') + '</td><td>' + (e.pr ? prLink(e.pr) + ' ' : '') + esc(e.label ?? '') + '</td></tr>').join('') + '</tbody></table></div>';
+  if (s.prs.length) h += '<div class="sub">Pull requests (' + s.prs.length + '); open a CI run for its jobs</div>' + prsTable(s.prs, true);
+  h += '<div class="sub">Agent sessions</div>' + (s.sessions.length ? '<div class="scroll"><table><thead><tr><th>Started</th><th>Agent</th><th>Outcome</th><th class="num">Took</th><th class="num">Turns</th><th class="num">Tool calls</th><th class="num">Tool errors</th><th class="num">New tokens</th><th class="num">Cache reads</th><th class="num">Cost</th><th>PR</th></tr></thead><tbody>' +
+    s.sessions.map((x) => '<tr class="nohover"><td>' + when(x.started_at) + '</td><td>' + who(x.role) + '</td><td><span class="chip ' + esc(x.outcome) + '">' + esc(x.outcome.replace('_', ' ')) + '</span></td><td class="num">' + dur(x.seconds) + '</td><td class="num">' + (x.turns ?? '–') + '</td><td class="num">' + x.tool_calls + '</td><td class="num">' + (x.tool_errors ?? '–') +
+      '</td><td class="num">' + big(x.tokens_new) + '</td><td class="num">' + big(x.cache_read) + '</td><td class="num">' + (x.cost_usd !== null ? '$' + x.cost_usd.toFixed(2) : '–') + '</td><td>' + prLink(x.pr) + (x.shared_with ? ' <small class="muted">(also worked on ' + x.shared_with + ' other)</small>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+    : '<p class="muted">No recorded agent session worked on this requirement (records start 2026-12-01).</p>');
+  if (s.escalations.length) h += '<div class="sub">Escalations</div><div class="scroll"><table><thead><tr><th>File</th><th>Type</th><th>Status</th><th>Raised</th><th>Committed</th><th>PR</th></tr></thead><tbody>' +
+    s.escalations.map((e) => '<tr class="nohover"><td>' + esc(e.file) + '</td><td>' + esc(e.type ?? '') + '</td><td>' + esc(e.status ?? '') + '</td><td>' + esc(e.raised ?? '') + '</td><td>' + when(e.opened_at) + '</td><td>' + prLink(e.pr) + '</td></tr>').join('') + '</tbody></table></div>';
+  const nights = s.canary.filter((c) => c.suite || c.evaluator);
+  const cc = (t) => (t ? t.caught + ' / ' + t.planted : '–');
+  if (nights.length) h += '<div class="sub">Nightly canary for this requirement</div><div class="scroll"><table><thead><tr><th>Night</th><th class="num">Suite caught</th><th class="num">Suite time</th><th class="num">Evaluator caught</th><th class="num">Evaluator time</th></tr></thead><tbody>' +
+    nights.map((c) => '<tr class="nohover"><td>' + when(c.at) + '</td><td class="num">' + cc(c.suite) + '</td><td class="num">' + dur(c.suite?.seconds) + '</td><td class="num">' + cc(c.evaluator) + '</td><td class="num">' + dur(c.evaluator?.seconds) + '</td></tr>').join('') + '</tbody></table></div>';
+  if (s.gaps.length) h += '<div class="sub">Coverage-gap issues</div><p>' + s.gaps.map((g) => '<a href="' + esc(g.url) + '">#' + g.number + '</a> opened ' + when(g.opened_at) + (g.closed_at ? ', closed ' + when(g.closed_at) + ' (' + dur((Date.parse(g.closed_at) - Date.parse(g.opened_at)) / 1000) + ')' : ', open')).join('<br>') + '</p>';
+  return h;
+}
+function drawStories() {
+  const d = EXTRAS.stories;
+  if (!d) return;
+  const S = d.stories;
+  const lead = S.map((s) => s.lead_seconds).filter((v) => v !== null).sort((a, b) => a - b);
+  const tot = (f) => S.reduce((n, s) => n + (f(s) ?? 0), 0);
+  const g = d.groups.stories ?? {};
+  let h = '<p class="note">One story per requirement, from the requirement landing in the repo to the nightly canary catching its planted bugs. Built ' + when(d.generated_at) + ' UTC from git history, pull requests, CI runs and jobs, agent session records and canary scorecards since ' + when(d.since) + '. Open a story for every step, the waits between steps, each PR&#39;s CI runs and their jobs.</p>' +
+    '<div class="kpis mini">' + kpi('', 'Stories', S.length) + kpi(S.every((s) => s.caught_now) ? 'pass' : 'fail', 'Caught last night', S.filter((s) => s.caught_now).length + ' / ' + S.length) +
+    kpi('', 'Median lead time', dur(lead.length ? lead[lead.length >> 1] : null)) + kpi('', 'Agent time on stories', dur(g.agent_seconds ?? 0)) + kpi('', 'CI time on stories', dur(g.ci_wall_seconds ?? 0)) +
+    kpi('', 'Tokens on stories', big(g.tokens_new ?? 0)) + kpi(tot((s) => s.totals.escalations_open) ? 'warn' : '', 'Open escalations', tot((s) => s.totals.escalations_open)) + '</div>';
+  h += '<div class="sub">Where all the time went (' + when(d.since) + ' to now)</div><div class="scroll"><table><thead><tr><th>Work</th><th class="num">PRs</th><th class="num">Merged</th><th class="num">CI wall</th><th class="num">CI runner</th><th class="num">Agent sessions</th><th class="num">Agent time</th><th class="num">New tokens</th></tr></thead><tbody>' +
+    Object.entries(d.groups).map(([k, v]) => '<tr class="nohover"><td>' + esc(k) + '</td><td class="num">' + v.prs + '</td><td class="num">' + v.merged + '</td><td class="num">' + dur(v.ci_wall_seconds) + '</td><td class="num">' + dur(v.ci_runner_seconds) + '</td><td class="num">' + v.sessions + '</td><td class="num">' + dur(v.agent_seconds) + '</td><td class="num">' + big(v.tokens_new) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '<p class="note">CI wall = how long the runs took end to end; CI runner = the sum of every job&#39;s time (jobs run in parallel, so it is larger). Runner time is only counted for runs whose jobs were fetched. Agent sessions are recorded since 2026-12-01.</p>';
+  h += '<div class="sub">Stories</div><div class="story-head"><span>Requirement</span><span>Now</span><span class="num">Lead time</span><span class="num">Agent</span><span class="num">CI (split)</span><span class="num">Tokens</span><span class="num">PRs</span><span class="num">Escalations</span></div>' +
+    S.map((s) => '<details class="story"><summary><span><span class="tag" data-req="' + esc(s.id) + '">' + esc(s.id) + '</span> ' + esc(s.title ?? '') + '</span><span>' + (s.caught_now === null ? '<span class="muted">–</span>' : '<span class="chip ' + (s.caught_now ? 'passed' : 'failed') + '">' + (s.caught_now ? 'caught' : 'missed') + '</span>') + '</span><span class="num">' + dur(s.lead_seconds) +
+      '</span><span class="num">' + dur(s.totals.agent_seconds) + '</span><span class="num" title="' + esc('Full CI time of its PRs: ' + dur(s.totals.ci_wall_seconds) + '; runner time ' + dur(s.totals.ci_runner_seconds_split) + ' split') + '">' + dur(s.totals.ci_wall_seconds_split) + '</span><span class="num">' + big(s.totals.tokens_new) + '</span><span class="num">' + s.totals.prs_merged + ' / ' + s.totals.prs +
+      '</span><span class="num">' + s.totals.escalations_open + ' open / ' + s.escalations.length + '</span></summary><div class="story-body">' + storyDetail(s) + '</div></details>').join('');
+  h += '<p class="note">CI (split) divides a PR&#39;s CI time between the stories that share it; hover for the full figure. Lead time counts from the requirement&#39;s last change, so it includes the wait for the next scheduled agent and canary runs.</p>';
+  const wf = Object.entries(d.workflows).sort((a, b) => b[1].seconds - a[1].seconds);
+  h += '<div class="sub">CI workflows</div><div class="scroll"><table><thead><tr><th>Workflow</th><th class="num">Runs</th><th>Triggered by</th><th>Results</th><th class="num">Total</th><th class="num">Median run</th><th class="num">Longest</th></tr></thead><tbody>' +
+    wf.map(([k, w]) => '<tr class="nohover"><td>' + esc(k) + '</td><td class="num">' + w.runs + '</td><td>' + Object.entries(w.by_event).map((e) => esc(e[0]) + ' ' + e[1]).join(', ') + '</td><td>' + Object.entries(w.by_conclusion).map((e) => esc(e[0]) + ' ' + e[1]).join(', ') + '</td><td class="num">' + dur(w.seconds) + '</td><td class="num">' + dur(w.median_seconds) + '</td><td class="num">' + dur(w.max_seconds) + '</td></tr>').join('') + '</tbody></table></div>';
+  if (d.nightly.length) h += '<div class="sub">Nightly canary runs (open one for its jobs)</div>' + jobsTable(d.nightly.slice().reverse());
+  if (d.other_prs.length) h += '<details class="story other"><summary><span>Other pull requests: harness changes and bookkeeping (' + d.other_prs.length + ')</span></summary><div class="story-body">' + prsTable(d.other_prs, false) + '</div></details>';
+  $('#stories').innerHTML = h;
+  $('#stories-panel').hidden = false;
+}
+drawHealth(); drawAgents(); drawStories();
 drawTimeline(); drawRequirements(); drawTests();
 const firstBad = tests.find((t) => t.state === 'failed') ?? tests.find((t) => t.state === 'flaky');
 if (firstBad) { state.sel = firstBad.id; drawTests(); drawDetail(); }
@@ -399,7 +476,7 @@ if (firstBad) { state.sel = firstBad.id; drawTests(); drawDetail(); }
 
 export function renderTraceReport(runs, extras = {}) {
   const data = JSON.stringify(runs).replace(/</g, '\\u003c');
-  const extra = JSON.stringify({ health: extras.health ?? null, agents: extras.agents ?? null }).replace(/</g, '\\u003c');
+  const extra = JSON.stringify({ health: extras.health ?? null, agents: extras.agents ?? null, stories: extras.stories ?? null }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -414,6 +491,7 @@ export function renderTraceReport(runs, extras = {}) {
 <section class="kpis" id="kpis"></section>
 <section class="panel" id="health-panel" hidden><h2>Health</h2><div id="health"></div></section>
 <section class="panel" id="agents-panel" hidden><h2>Agents</h2><div id="agents"></div></section>
+<section class="panel" id="stories-panel" hidden><h2>Stories</h2><div id="stories"></div></section>
 <section class="panel"><h2>Timeline</h2><div class="scroll"><div class="timeline" id="timeline"></div></div>
 <div class="legend"><span><i style="background:var(--pass)"></i>passed</span><span><i style="background:var(--fail)"></i>failed</span><span><i style="background:var(--flaky)"></i>passed on retry</span><span><i style="background:var(--skip)"></i>skipped</span><span>Click a bar for its steps.</span></div></section>
 <section class="panel"><h2>By requirement</h2><div class="scroll" id="reqs"></div></section>

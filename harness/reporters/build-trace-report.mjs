@@ -4,11 +4,12 @@
 //
 //   node harness/reporters/build-trace-report.mjs --out reports/trace-report.html <data.json> [more.json …]
 //   node harness/reporters/build-trace-report.mjs --out report.html --dir downloaded-artifacts/
+//   Optional: --scorecards <dir> (Health), --sessions <dir> (Agents), --stories <stories.json from story-data.mjs> (Stories)
 //       (--dir picks up every trace-report*.json below that folder)
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderTraceReport } from './trace-report-html.mjs';
-import { buildHealth, readScorecards, readSessions } from './report-extras.mjs';
+import { buildHealth, readScorecards, readSessions, storiesSummary } from './report-extras.mjs';
 import { loadRequirements } from '../lib/requirements.mjs';
 
 const argv = process.argv.slice(2);
@@ -23,6 +24,7 @@ const out = take('--out') ?? 'reports/trace-report.html';
 const dir = take('--dir');
 const scorecardDir = take('--scorecards');
 const sessionDir = take('--sessions');
+const storiesFile = take('--stories');
 const files = [...argv];
 if (dir) {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /^trace-report.*\.json$/.test(e.name) ? [path.join(d, e.name)] : []));
@@ -51,9 +53,10 @@ try {
 const extras = {
   health: scorecardDir ? buildHealth(readScorecards(scorecardDir), requirements) : null,
   agents: sessionDir ? readSessions(sessionDir) : null,
+  stories: storiesFile && fs.existsSync(storiesFile) ? storiesSummary(JSON.parse(fs.readFileSync(storiesFile, 'utf8'))) : null,
 };
 fs.writeFileSync(out, renderTraceReport(runs, extras));
 const tests = runs.reduce((n, r) => n + r.tests.length, 0);
 console.log(`build-trace-report: ${out} (${runs.length} run(s), ${tests} tests` +
   (scorecardDir ? `, health: ${extras.health ? extras.health.trend.length + ' day(s)' : 'no scorecards'}` : '') +
-  (sessionDir ? `, ${extras.agents.length} agent session(s)` : '') + ')');
+  (sessionDir ? `, ${extras.agents.length} agent session(s)` : '') + (extras.stories ? `, ${extras.stories.stories.length} stories` : '') + ')');
