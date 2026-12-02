@@ -1,0 +1,36 @@
+type: unclear_requirement   # also an aut_bug: SQL error text and wrong status code
+requirement_id: REQ-101
+status: open
+raised: 2026-12-02
+test: none yet
+
+summary: |
+  PUT /users/{own id} with another customer's email answers 403 and the
+  body contains the raw SQL error, including database name, host and query.
+
+  Changing your own profile email to one that is already registered should
+  give a validation error (409 or 422, like POST /users/register does with
+  "A customer with this email address already exists."). Instead the API
+  returns 403 "Forbidden"-style JSON whose error field is the full
+  SQLSTATE[23000] Integrity constraint violation text: the DB name
+  (toolshop), host (mariadb), port and the whole UPDATE statement with the
+  bound columns. It also lets a signed-in user test whether any email is
+  registered. No requirement covers error handling on profile updates, so
+  a person must decide whether to add one.
+  Toolshop is third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  1. Register customers A and B through POST /users/register, log in as A.
+  2. PUT http://localhost:8091/users/<A id> with bearer token of A and a
+     full valid profile body, but "email": "<B's email>".
+  → 403 {"error":"SQLSTATE[23000]: Integrity constraint violation: 1062
+         Duplicate entry '<B email>' for key 'users_email_unique'
+         (Connection: mysql, Host: mariadb, Port: 3306, Database: toolshop,
+         SQL: update `users` set `first_name` = ...)"}
+  Checked fine in the same run: PUT/GET on another user's id is refused
+  (403/404), GET /users and DELETE are 403 for customers, cart quantity
+  <1, >99 and fractional give 422, malformed JSON login gives 401.
+
+answer:
+  decision:       # options: add_requirement | report_upstream | ignore
+  notes: |
