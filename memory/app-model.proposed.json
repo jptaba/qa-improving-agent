@@ -77,17 +77,20 @@
     "GET /brands, /categories, /categories/tree, /favorites (auth)",
     "POST /messages (message max 250 chars)",
     "GET /users, /reports/* (customer gets 403)",
-    "OPTIONS /products \u2192 204 Allow: GET, POST, QUERY",
+    "OPTIONS /products → 204 Allow: GET, POST, QUERY",
     "PUT /users/{id} (own id only; other ids 403; duplicate email gives 403 with raw SQL error)",
     "POST /users/change-password (200 {success:true})",
     "POST /carts/{id} quantity must be integer 1..99 (422 otherwise)",
-    "PATCH /products \u2192 405"
+    "PATCH /products → 405",
+    "GET /products?sort=<field>,<asc|desc> (unknown sort 'bogus' or sort[]= gives 500)",
+    "DELETE /carts/{id} (204 without login)"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
     "GET /postcode-lookup returns an address for any country/postcode, even country=XX.",
     "Registration accepts <script> in first_name (stored as is).",
     "/checkout headless-chromium run crashed the browser once in the sandbox (environmental, not confirmed).",
-    "2026-12-02: PUT /users/{own id} with an already-registered email leaks SQLSTATE text (db name, host, SQL) with status 403 (see escalation 2026-12-02T0700)."
+    "2026-12-02: PUT /users/{own id} with an already-registered email leaks SQLSTATE text (db name, host, SQL) with status 403 (see escalation 2026-12-02T0700).",
+    "2026-12-02 (evening run): sort=name,bogus is accepted as 200, but sort=bogus gives 500 (see escalation 2026-12-02T1900)."
   ]
 }

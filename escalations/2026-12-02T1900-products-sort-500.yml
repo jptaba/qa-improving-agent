@@ -1,0 +1,32 @@
+type: aut_bug
+requirement_id: REQ-160
+status: open
+raised: 2026-12-02
+test: none (found by the nightly explorer, API probing)
+
+summary: |
+  GET /products with an unknown or malformed sort answers 500 instead of
+  200 or a 4xx validation error.
+
+  Steps to reproduce (API http://localhost:8091, no login needed):
+  1. GET /products?sort=bogus  -> 500 {"message":"Something went wrong"}
+  2. GET /products?sort[]=x    -> 500 (same body)
+  3. For comparison, GET /products?sort=name,bogus answers 200 and
+     sort=name,asc / price,desc work as expected.
+
+  REQ-160 AC1 says GET /products answers 200 with a ProductPage; a bad
+  sort value should be refused with 422 (or ignored), not crash the server.
+  The 500 body is generic (no stack trace), but it shows the sort value is
+  not validated. Related to, but different from, the lenient-input
+  escalation 2026-11-29T0702 (that one is about 200 for bad page values).
+  Also seen: DELETE /carts/{id} answers 204 without any login (carts are
+  anonymous in Toolshop, so this may be by design).
+
+  Toolshop is third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  node probe against http://localhost:8091 on 2026-12-02 (no trace file).
+
+answer:
+  decision:   # a) report upstream  b) add a REQ-160 criterion that bad sort is rejected  c) fine as is
+  notes: |
