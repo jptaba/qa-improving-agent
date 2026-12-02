@@ -1,0 +1,25 @@
+{
+  "role": "blind-author",
+  "outcome": "no_changes",
+  "started_at": "2026-12-02T19:38:54.887Z",
+  "ended_at": "2026-12-02T20:02:13.462Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 12,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 12
+  },
+  "tool_errors": 2,
+  "tokens": {
+    "input": 23,
+    "output": 2605,
+    "cache_read": 635551,
+    "cache_write": 28927
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": null,
+  "blockers": []
+}
