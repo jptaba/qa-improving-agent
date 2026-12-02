@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes one agent-session record (agent-sessions/<date>-<role>.json) for the nightly report's Agents section.
+// Writes one agent-session record (agent-sessions/<date>T<HHMM>-<role>.json, so a second run on the same day gets its own file) for the nightly report's Agents section.
 // The cloud agents run this as their last step. The numbers (turns, tool calls, tool errors, tokens, model,
 // start time) are MEASURED from the session's own Claude Code transcript, not self-reported. Only counts are
 // read from the transcript; no prompt, tool input or output is copied out of it.
@@ -220,7 +220,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   try {
     const rec = buildRecord(args, lines, new Date(), telemetry);
-    const out = args.out ?? path.join('agent-sessions', `${rec.ended_at.slice(0, 10)}-${rec.role}.json`);
+    const out = args.out ?? path.join('agent-sessions', `${rec.ended_at.slice(0, 16).replace(':', '')}-${rec.role}.json`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, JSON.stringify(rec, null, 2) + '\n');
     const calls = Object.values(rec.tool_calls).reduce((x, y) => x + y, 0);
