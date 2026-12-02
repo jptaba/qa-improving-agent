@@ -76,7 +76,7 @@ code{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--s
 svg.trend{width:100%;height:140px;display:block}
 svg.trend text{fill:var(--muted);font-size:10px}
 svg.trend .grid{stroke:var(--line)}
-.chip.pr_opened{background:var(--pass)}.chip.no_changes,.chip.unknown{background:var(--skip)}.chip.blocked{background:var(--flaky)}
+.chip.pr_opened{background:var(--pass)}.chip.no_changes,.chip.unknown{background:var(--skip)}.chip.blocked{background:var(--flaky)}.chip.over,.chip.failed_run{background:var(--fail)}
 .note{font-size:13px;color:var(--muted);margin:6px 0 0}
 [hidden]{display:none!important}
 @media (max-width:640px){.step{grid-template-columns:minmax(0,1fr) 64px}.step .w{display:none}td.hide-sm,th.hide-sm{display:none}}
@@ -303,22 +303,83 @@ function telemetryLine(t) {
   if (t.blocked_tool_calls) parts.push('Blocked calls: ' + t.blocked_tool_calls + ' (' + Object.entries(t.blocked_by).map((e) => esc(e[0]) + ' ' + e[1]).join(', ') + ')');
   return parts.length ? '<small class="muted" style="display:block">' + parts.join(' · ') + '</small>' : '';
 }
+// Token usage: per role, per run trend, tokens per PR opened, and runs far above their role's median.
+// "New" tokens = input + cache writes + output: what a run actually adds to the plan's usage. Cache reads are
+// re-reads of the same context; they are shown separately and counted at a fraction of the cost.
+const ROLE_COLOR = { explorer: 'var(--accent)', builder: 'var(--pass)', improver: 'var(--c-hook)', 'blind-author': 'var(--flaky)' };
+const freshTok = (s) => (s.tokens.input ?? 0) + (s.tokens.cache_write ?? 0) + (s.tokens.output ?? 0);
+const median = (a) => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : null; };
+// A run is over budget when it used more than 2x the median of its role's other measured runs (needs 2+ others).
+function overBudget(list) {
+  const out = new Set();
+  for (const s of list) {
+    if (!s.transcript_found) continue;
+    const others = list.filter((o) => o !== s && o.role === s.role && o.transcript_found).map(freshTok);
+    const m = others.length >= 2 ? median(others) : null;
+    if (m && freshTok(s) > 2 * m) out.add(s);
+  }
+  return out;
+}
+function tokenTrend(runs) {
+  const W = 600, H = 150, L = 44, R = 8, T = 8, B = 20;
+  const t = runs.map((s) => Date.parse(s.started_at)), t0 = Math.min(...t), t1 = Math.max(...t);
+  const max = Math.max(...runs.map(freshTok), 1);
+  const x = (v) => L + (t1 === t0 ? (W - L - R) / 2 : ((v - t0) / (t1 - t0)) * (W - L - R)), y = (v) => T + (1 - v / max) * (H - T - B);
+  let g = '';
+  for (const f of [0, 0.5, 1]) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(f * max) + '" y2="' + y(f * max) + '"/><text x="' + (L - 4) + '" y="' + (y(f * max) + 3) + '" text-anchor="end">' + big(Math.round(f * max)) + '</text>';
+  const lab = [t0, t1].filter((v, i, a) => a.indexOf(v) === i);
+  for (const v of lab) g += '<text x="' + x(v) + '" y="' + (H - 6) + '" text-anchor="' + (t1 === t0 ? 'middle' : v === t0 ? 'start' : 'end') + '">' + esc(new Date(v).toISOString().slice(0, 16).replace('T', ' ')) + '</text>';
+  const roles = [...new Set(runs.map((s) => s.role))];
+  for (const r of roles) {
+    const pts = runs.filter((s) => s.role === r).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+    if (pts.length > 1) g += '<polyline fill="none" stroke="' + ROLE_COLOR[r] + '" stroke-width="2" points="' + pts.map((s) => x(Date.parse(s.started_at)).toFixed(1) + ',' + y(freshTok(s)).toFixed(1)).join(' ') + '"/>';
+    for (const s of pts) g += '<circle cx="' + x(Date.parse(s.started_at)).toFixed(1) + '" cy="' + y(freshTok(s)).toFixed(1) + '" r="3.5" fill="' + ROLE_COLOR[r] + '"><title>' + esc(r + ' ' + String(s.started_at).slice(0, 16).replace('T', ' ') + ': ' + big(freshTok(s)) + ' new tokens, ' + s.outcome.replace('_', ' ')) + '</title></circle>';
+  }
+  return '<svg class="trend" style="height:150px" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="New tokens per agent run">' + g + '</svg>' +
+    '<div class="legend">' + roles.map((r) => '<span><i style="background:' + ROLE_COLOR[r] + '"></i>' + esc(r) + '</span>').join('') + '</div>';
+}
+function tokenUsage(list, over) {
+  const runs = list.filter((s) => s.transcript_found);
+  if (!runs.length) return '';
+  const sum = (a, f) => a.reduce((n, s) => n + f(s), 0);
+  const fresh = sum(runs, freshTok), cache = sum(runs, (s) => s.tokens.cache_read ?? 0);
+  const prs = runs.filter((s) => s.outcome === 'pr_opened').length;
+  const idle = runs.filter((s) => s.outcome !== 'pr_opened');
+  let html = '<div class="sub">Token usage (' + runs.length + ' measured run' + (runs.length === 1 ? '' : 's') + ')</div><div class="kpis mini">' +
+    kpi('', 'New tokens', big(fresh)) + kpi('', 'Cache reads', big(cache)) +
+    kpi('', 'New tokens per PR opened', prs ? big(Math.round(fresh / prs)) : '–') +
+    kpi('', 'Spent with no PR', big(sum(idle, freshTok)) + ' <small>(' + idle.length + ' run' + (idle.length === 1 ? '' : 's') + ')</small>') +
+    kpi(over.size ? 'fail' : '', 'Runs over budget', over.size) + '</div>';
+  html += '<div class="scroll"><table><thead><tr><th>Agent</th><th class="num">Runs</th><th class="num">New tokens</th><th class="num">Median per run</th><th class="num hide-sm">Cache reads</th><th class="num">PRs opened</th><th class="num">Per PR</th><th class="num hide-sm">Spent with no PR</th></tr></thead><tbody>' +
+    ['explorer', 'builder', 'improver', 'blind-author'].map((r) => {
+      const rr = runs.filter((s) => s.role === r);
+      if (!rr.length) return '';
+      const f = sum(rr, freshTok), p = rr.filter((s) => s.outcome === 'pr_opened').length;
+      return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:' + ROLE_COLOR[r] + '"></i>' + esc(r) + '</td><td class="num">' + rr.length + '</td><td class="num">' + big(f) + '</td><td class="num">' + big(Math.round(median(rr.map(freshTok)))) +
+        '</td><td class="num hide-sm">' + big(sum(rr, (s) => s.tokens.cache_read ?? 0)) + '</td><td class="num">' + p + '</td><td class="num">' + (p ? big(Math.round(f / p)) : '–') + '</td><td class="num hide-sm">' + big(sum(rr.filter((s) => s.outcome !== 'pr_opened'), freshTok)) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  html += '<div class="sub">New tokens per run</div>' + tokenTrend(runs);
+  html += '<p class="note">New tokens = input + cache writes + output, the part of a run that adds to the plan&#39;s usage; cache reads are the same context read again and cost far less. A run is <span class="chip over">over budget</span> when it used more than twice the median of its role&#39;s other runs (needs at least two others).</p>';
+  return html;
+}
 function drawAgents() {
   const list = EXTRAS.agents;
   if (!list) return;
   const latest = new Map();
   for (const s of list) if (!latest.has(s.role)) latest.set(s.role, s);
+  const over = overBudget(list);
   let html = '<div class="kpis mini">' + ['explorer', 'builder', 'improver', 'blind-author'].map((r) => {
     const s = latest.get(r);
     return '<div class="kpi"><b style="font-size:15px">' + (s ? '<span class="chip ' + esc(s.outcome) + '">' + esc(s.outcome.replace('_', ' ')) + '</span>' : '<span class="muted">no record</span>') + '</b><span>' + esc(r) + (s ? ' · ' + esc(String(s.started_at).slice(0, 10)) : '') + '</span></div>';
   }).join('') + '</div>';
-  html += list.length ? '<div class="scroll" style="margin-top:12px"><table><thead><tr><th>When (UTC)</th><th>Agent</th><th>Outcome</th><th class="num">Turns</th><th class="num">Tool calls</th><th class="num hide-sm">Tool errors</th><th class="num hide-sm">Tokens in / out</th><th class="num hide-sm">Cost</th><th class="num">Time</th><th>What it did</th></tr></thead><tbody>' +
+  html += tokenUsage(list, over);
+  html += list.length ? '<div class="sub">Runs</div><div class="scroll"><table><thead><tr><th>When (UTC)</th><th>Agent</th><th>Outcome</th><th class="num">Turns</th><th class="num">Tool calls</th><th class="num hide-sm">Tool errors</th><th class="num hide-sm">Tokens in / out</th><th class="num hide-sm">Cost</th><th class="num">Time</th><th>What it did</th></tr></thead><tbody>' +
     list.map((s) => {
       const calls = Object.entries(s.tool_calls).sort((a, b) => b[1] - a[1]);
       const total = calls.reduce((a, c) => a + c[1], 0);
       const dur = Date.parse(s.ended_at) - Date.parse(s.started_at);
       const tin = (s.tokens.input ?? 0) + (s.tokens.cache_read ?? 0) + (s.tokens.cache_write ?? 0);
-      return '<tr><td>' + esc(String(s.started_at).slice(0, 16).replace('T', ' ')) + '</td><td>' + esc(s.role) + (s.model ? '<small class="muted" style="display:block">' + esc(s.model) + '</small>' : '') + '</td><td><span class="chip ' + esc(s.outcome) + '">' + esc(s.outcome.replace('_', ' ')) + '</span></td>' +
+      return '<tr><td>' + esc(String(s.started_at).slice(0, 16).replace('T', ' ')) + '</td><td>' + esc(s.role) + (s.model ? '<small class="muted" style="display:block">' + esc(s.model) + '</small>' : '') + '</td><td><span class="chip ' + esc(s.outcome) + '">' + esc(s.outcome.replace('_', ' ')) + '</span>' + (over.has(s) ? ' <span class="chip over">over budget</span>' : '') + '</td>' +
         '<td class="num">' + (s.turns ?? '–') + '</td><td class="num" title="' + esc(calls.map((c) => c[0] + ' ' + c[1]).join(', ')) + '">' + (s.transcript_found ? total : '–') + '</td><td class="num hide-sm">' + (s.tool_errors ?? '–') + '</td>' +
         '<td class="num hide-sm">' + (s.transcript_found ? big(tin) + ' / ' + big(s.tokens.output) : '–') + '</td><td class="num hide-sm">' + (s.telemetry && s.telemetry.cost_usd !== null ? '$' + s.telemetry.cost_usd.toFixed(2) : '–') + '</td><td class="num">' + (dur > 0 ? ms(dur) : '–') + '</td><td>' +
         (s.pr ? '<a href="' + esc(s.pr) + '">PR #' + esc(s.pr.split('/').pop()) + '</a> ' : '') + esc(s.summary ?? '') +
