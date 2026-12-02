@@ -149,3 +149,69 @@ export function readSessions(dir, { days = 14, now = Date.now() } = {}) {
     .filter((s) => s && Date.parse(s.started_at ?? '') >= since)
     .sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
 }
+
+/**
+ * Stories data (harness/reporters/story-data.mjs), re-checked before it goes into the committed report:
+ * the blind evaluator author's PRs keep no title or text, every free-text field is capped, and the canary part
+ * is counts and seconds per requirement only (no fault ids or splits exist in it to begin with).
+ */
+export function storiesSummary(d) {
+  if (!d || !Array.isArray(d.stories)) return null;
+  const sealed = new Set();
+  const pr = (p) => {
+    const isSealed = p.actor === 'blind-author';
+    if (isSealed) sealed.add(p.number);
+    return {
+      number: num(p.number), url: str(p.url, 200), title: isSealed ? null : str(p.title, 140), actor: str(p.actor, 30), agent_authored: !!p.agent_authored,
+      linked_by: Array.isArray(p.linked_by) ? p.linked_by.map((x) => str(x, 20)) : undefined, shared_with: num(p.shared_with) ?? 0,
+      opened_at: str(p.opened_at, 40), merged_at: str(p.merged_at, 40), closed_at: str(p.closed_at, 40), open_seconds: num(p.open_seconds),
+      ci: {
+        wall_seconds: num(p.ci?.wall_seconds) ?? 0, runner_seconds: num(p.ci?.runner_seconds) ?? 0, jobs_measured: !!p.ci?.jobs_measured,
+        runs: (p.ci?.runs ?? []).map(run),
+      },
+    };
+  };
+  const run = (r) => ({
+    id: num(r.id), workflow: str(r.workflow, 60), event: str(r.event, 30), conclusion: str(r.conclusion, 20), attempt: num(r.attempt) ?? 1,
+    started_at: str(r.started_at, 40), ended_at: str(r.ended_at, 40), seconds: num(r.seconds), url: str(r.url, 200),
+    jobs: (r.jobs ?? []).map((j) => ({ name: str(j.name, 80), conclusion: str(j.conclusion, 20), started_at: str(j.started_at, 40), ended_at: str(j.ended_at, 40), seconds: num(j.seconds) })),
+    ...(r.canary_wall_seconds !== undefined ? { canary_wall_seconds: num(r.canary_wall_seconds) } : {}),
+  });
+  const target = (t) => (t ? { planted: num(t.planted), caught: num(t.caught), seconds: num(t.seconds) } : null);
+  const stories = d.stories.map((s) => {
+    const prs = (s.prs ?? []).map(pr);
+    return {
+      id: str(s.id, 20), title: str(s.title, 140), status: str(s.status, 30), added_at: str(s.added_at, 40), changed_at: str(s.changed_at, 40),
+      tests: {
+        files: (s.tests?.files ?? []).map((f) => ({ file: str(f.file, 160), tagged: num(f.tagged) ?? 0, first_at: str(f.first_at, 40), last_at: str(f.last_at, 40) })),
+        inventory: counts(s.tests?.inventory), first_merged_at: str(s.tests?.first_merged_at, 40), last_merged_at: str(s.tests?.last_merged_at, 40),
+      },
+      specs: (s.specs ?? []).map((f) => ({ file: str(f.file, 160), first_at: str(f.first_at, 40) })),
+      escalations: (s.escalations ?? []).map((e) => ({ file: str(e.file, 120), type: str(e.type, 30), status: str(e.status, 20), raised: str(e.raised, 30), opened_at: str(e.opened_at, 40), pr: num(e.pr) })),
+      gaps: (s.gaps ?? []).map((g) => ({ number: num(g.number), url: str(g.url, 200), opened_at: str(g.opened_at, 40), closed_at: str(g.closed_at, 40) })),
+      prs,
+      sessions: (s.sessions ?? []).filter((x) => ROLES.has(x.role)).map((x) => ({
+        role: x.role, outcome: OUTCOMES.has(x.outcome) ? x.outcome : 'unknown', started_at: str(x.started_at, 40), ended_at: str(x.ended_at, 40), seconds: num(x.seconds),
+        turns: num(x.turns), tool_calls: num(x.tool_calls) ?? 0, tool_errors: num(x.tool_errors), tokens_new: num(x.tokens_new) ?? 0, cache_read: num(x.cache_read) ?? 0,
+        cost_usd: num(x.cost_usd), pr: num(x.pr), shared_with: num(x.shared_with) ?? 0,
+      })),
+      canary: (s.canary ?? []).map((c) => ({ at: str(c.at, 40), suite: target(c.suite), evaluator: target(c.evaluator) })),
+      first_caught_at: str(s.first_caught_at, 40), caught_now: typeof s.caught_now === 'boolean' ? s.caught_now : null, lead_seconds: num(s.lead_seconds),
+      totals: Object.fromEntries(Object.entries(s.totals ?? {}).map(([k, v]) => [k, num(v)])),
+      timeline: (s.timeline ?? []).map((e) => ({
+        at: str(e.at, 40), end: str(e.end, 40), kind: str(e.kind, 40), actor: str(e.actor, 30), pr: num(e.pr),
+        label: sealed.has(e.pr) && !['CI run', 'agent session'].includes(e.kind) ? 'sealed checks' : str(e.label, 200),
+        seconds: num(e.seconds), wait_seconds: num(e.wait_seconds) ?? 0, ...(typeof e.ok === 'boolean' ? { ok: e.ok } : {}),
+      })),
+    };
+  });
+  const group = (g) => Object.fromEntries(['prs', 'merged', 'ci_wall_seconds', 'ci_runner_seconds', 'agent_seconds', 'sessions', 'tokens_new'].map((k) => [k, num(g?.[k]) ?? 0]));
+  return {
+    repo: typeof d.repo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(d.repo) ? d.repo : null,
+    generated_at: str(d.generated_at, 40), since: str(d.since, 40), stories,
+    other_prs: (d.other_prs ?? []).map((p) => ({ ...pr(p), group: str(p.group, 30) })),
+    groups: Object.fromEntries(Object.entries(d.groups ?? {}).map(([k, v]) => [str(k, 40), group(v)])),
+    workflows: Object.fromEntries(Object.entries(d.workflows ?? {}).map(([k, w]) => [str(k, 60), { runs: num(w.runs) ?? 0, seconds: num(w.seconds) ?? 0, by_event: counts(w.by_event), by_conclusion: counts(w.by_conclusion), median_seconds: num(w.median_seconds), max_seconds: num(w.max_seconds) }])),
+    nightly: (d.nightly ?? []).map(run),
+  };
+}

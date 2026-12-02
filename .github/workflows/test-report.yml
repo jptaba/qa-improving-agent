@@ -4,7 +4,9 @@ name: test-report
 # through a PR (branch report/latest, labelled agent-authored so it merges itself once the required checks pass).
 # Only the HTML is committed; the Playwright traces it links to for failed tests are in the run's artifact.
 # The report also has a Health section (the last 14 nightly canary scorecards, aggregate numbers only) and an
-# Agents section (agent-sessions/*.json, written by each cloud agent at the end of its run).
+# Agents section (agent-sessions/*.json, written by each cloud agent at the end of its run), and a Stories section
+# (harness/reporters/story-data.mjs: per requirement, every step from the requirement to the canary catching its
+# planted bugs, with agent time, tokens and CI run and job times).
 #
 # Needs the repository secret REPORT_TOKEN: a fine-grained token for this repo with Contents and Pull requests
 # read/write. GitHub's built-in token can't be used: PRs it opens don't start the required checks, so they could
@@ -16,7 +18,9 @@ on:
 
 permissions:
   contents: read
-  actions: read # download the nightly canary scorecards
+  actions: read # download the nightly canary scorecards; CI run and job timings for Stories
+  pull-requests: read # Stories: pull request times
+  issues: read # Stories: coverage-gap issues
 
 concurrency:
   group: test-report
@@ -38,6 +42,7 @@ jobs:
         with:
           ref: main
           token: ${{ secrets.REPORT_TOKEN }}
+          fetch-depth: 0 # Stories need the full history of requirement, test and escalation files
       - uses: ./.github/actions/toolshop
       - name: Suite (the report is published whether it passes or fails)
         id: suite
@@ -54,10 +59,15 @@ jobs:
           for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow qa.yml --event schedule --branch main --limit 14 --json databaseId --jq '.[].databaseId'); do
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n scorecard -D "canary-cards/$id" >/dev/null 2>&1 || echo "run $id has no scorecard"
           done
+      - name: Stories (requirement to caught bug, step by step)
+        continue-on-error: true # the report is still built without them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node harness/reporters/story-data.mjs --out stories.json --scorecards canary-cards --sessions agent-sessions
       - name: Build reports/latest/trace-report.html
         run: >-
           node harness/reporters/build-trace-report.mjs --out reports/latest/trace-report.html
-          --scorecards canary-cards --sessions agent-sessions reports/trace-report.json
+          --scorecards canary-cards --sessions agent-sessions --stories stories.json reports/trace-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: test-report

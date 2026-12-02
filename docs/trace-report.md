@@ -14,6 +14,15 @@ Every Playwright run writes `reports/trace-report.html`. It is a single file wit
   turns, tool calls (hover for the breakdown), tool errors, tokens, cost, a token-usage block (new tokens = input + cache writes + output per role, a per-run chart, new tokens per PR opened, tokens spent on runs that opened no PR, and runs flagged over budget at more than 2x their role's median), time, PR link and the agent's one-line summary,
   plus a line from Claude Code's own telemetry when it was on: where the time went per tool, tool failures by type,
   API errors and blocked tool calls (see `agent-sessions/README.md`).
+- **Stories** (nightly report only, from `harness/reporters/story-data.mjs`): one story per requirement, from the
+  requirement landing in the repo to the nightly canary catching its planted bugs. Per story: lead time (last change of
+  the requirement to the first night the suite caught every planted bug), agent time and tokens, CI time (in full and
+  split between stories that share a PR), every step in order with how long it took and how long it waited before it
+  (requirement commits, PRs opened and merged, each CI run, agent sessions, escalations, coverage-gap issues, nightly
+  canary results), each PR's CI runs down to the job, the test files and inventory rows, and the canary counts and
+  seconds per night. Below the stories: where all CI and agent time went (stories, harness changes, bookkeeping PRs,
+  agent runs with no story), every CI workflow's runs and durations, and each nightly canary run with its jobs.
+  Privacy: per requirement only counts and seconds from the canary; the blind evaluator author's PRs show no title.
 - **Detail:** each attempt's error and code snippet, and a step waterfall (hooks, fixtures, actions, assertions) with timings. When Playwright kept a trace for a test, the detail also shows that trace file's path, so you can open the full trace with `npx playwright show-trace <path>` or at trace.playwright.dev. The first failing test opens automatically.
 
 ## Where to find it
@@ -25,7 +34,9 @@ Every Playwright run writes `reports/trace-report.html`. It is a single file wit
   `.github/workflows/test-report.yml` through a self-merging PR (needs the `REPORT_TOKEN` secret). GitHub shows it
   as source: download the raw file and open it.
 - **With the extra sections by hand:** add `--scorecards <folder with canary latest.json files>` and/or
-  `--sessions agent-sessions` to the merge command.
+  `--sessions agent-sessions` to the merge command, and for Stories first run
+  `node harness/reporters/story-data.mjs --out stories.json --scorecards <same folder>` (needs `gh auth login` or a
+  `GH_TOKEN`), then add `--stories stories.json`.
 
 ## Settings
 - `TRACE_REPORT_FILE`: where the HTML goes (default `reports/trace-report.html`). The raw data goes next to it as `.json`, which the merge script reads.
