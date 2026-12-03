@@ -1,0 +1,34 @@
+type: unclear_requirement
+requirement_id: REQ-160
+status: open
+raised: 2026-12-03
+test: none (found by the nightly explorer, API probing)
+
+summary: |
+  Anyone, even without signing in, can create brands and categories, and
+  any customer can rename a brand.
+
+  Steps to reproduce (API http://localhost:8091):
+  1. POST /brands {"name":"anon","slug":"anon"} with NO token
+     -> 201 and the new brand (it then shows in GET /brands).
+  2. Register a customer, sign in, then POST /categories
+     {"name":"x","slug":"x"} with that customer's token -> 201.
+  3. PUT /brands/{id} {"name":"renamed","slug":"renamed"} as a customer
+     -> 200 {"success":true}.
+  4. For comparison DELETE /brands/{id} and DELETE /categories/{id} answer
+     401 without a token and 403 for a customer, so deletes are guarded
+     but create and update are not. POST /products as a customer is also
+     validated (422), so the catalogue-write guard is inconsistent.
+
+  No requirement covers catalogue writes (REQ-160 only covers GET
+  /products), hence unclear_requirement. Decision needed: should brand and
+  category writes be admin-only (expected 401/403)?
+
+  Toolshop is third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  node probe against http://localhost:8091 on 2026-12-03 (no trace file).
+
+answer:
+  decision:       # options: add_requirement | ignore_upstream_behaviour
+  notes: |
