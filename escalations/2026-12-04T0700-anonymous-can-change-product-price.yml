@@ -1,0 +1,41 @@
+type: aut_bug
+requirement_id: REQ-160
+status: open
+raised: 2026-12-04
+test: none (found by the nightly explorer, API probing)
+
+summary: |
+  SECURITY: anyone, even without signing in, can change a product's price.
+
+  Steps to reproduce (API http://localhost:8091):
+  1. GET /products and take the first product (id P, price 14.15, name N).
+  2. PUT /products/P with NO token and a full body
+     {"name":N,"price":0.01,"description":"…","brand_id":…,"category_id":…,
+     "is_location_offer":false,"is_rental":false,"co2_rating":…,
+     "in_stock":true}
+     -> 200 {"success":true}.
+  3. GET /products/P -> price is now 0.01 (a customer's token gives the
+     same result; PATCH /products/P also answers 200).
+  4. DELETE /products/P as a customer is refused (403), and POST /products
+     as a customer is validated (422), so only update is unguarded.
+
+  This goes further than the open escalation about brands and categories
+  (2026-12-03T0700): it changes prices that carts and invoices use. REQ-160
+  covers only GET /products, so the intended rule is not written down.
+  Decision needed: should product updates be admin-only (expected 401/403)?
+  The probe restored the original price afterwards.
+
+  Other small observations, no requirement covers them:
+  - POST /messages accepts any subject value (e.g. "zzz") with 200.
+  - Anonymous /checkout with an empty cart logs "Cannot read properties of
+    null (reading 'cart_items')" in the browser console.
+
+  Toolshop is third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  node probe against http://localhost:8091 on 2026-12-04 (no trace file).
+
+# ---- Your reply. ----
+answer:
+  decision:              # options: add a requirement for product writes | report upstream only | ignore
+  notes: |

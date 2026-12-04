@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -77,15 +77,19 @@
     "GET /brands, /categories, /categories/tree, /favorites (auth)",
     "POST /messages (message max 250 chars)",
     "GET /users, /reports/* (customer gets 403)",
-    "OPTIONS /products \u2192 204 Allow: GET, POST, QUERY",
+    "OPTIONS /products → 204 Allow: GET, POST, QUERY",
     "PUT /users/{id} (own id only; other ids 403; duplicate email gives 403 with raw SQL error)",
     "POST /users/change-password (200 {success:true})",
     "POST /carts/{id} quantity must be integer 1..99 (422 otherwise)",
-    "PATCH /products \u2192 405",
+    "PATCH /products → 405",
     "GET /products?sort=<field>,<asc|desc> (unknown sort 'bogus' or sort[]= gives 500)",
     "DELETE /carts/{id} (204 without login)",
     "POST /brands, POST /categories, PUT /brands/{id} (201/200 without admin; POST /brands even anonymous; DELETE guarded 401/403)",
-    "GET /invoices/{id}/download-pdf (404 'Document not created' before generation), /download-pdf-status (400 NOT_INITIATED)"
+    "GET /invoices/{id}/download-pdf (404 'Document not created' before generation), /download-pdf-status (400 NOT_INITIATED)",
+    "PUT/PATCH /products/{id} (200 {success:true} even anonymous; changes price)",
+    "POST /favorites (409 Duplicate Entry), DELETE /favorites/{id} (204, no effect on other customer's favorite)",
+    "POST /messages accepts any subject; name max 120, message max 250",
+    "POST /invoices recomputes totals from cart_id; client invoice_items are ignored"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
@@ -94,6 +98,7 @@
     "/checkout headless-chromium run crashed the browser once in the sandbox (environmental, not confirmed).",
     "2026-12-02: PUT /users/{own id} with an already-registered email leaks SQLSTATE text (db name, host, SQL) with status 403 (see escalation 2026-12-02T0700).",
     "2026-12-02 (evening run): sort=name,bogus is accepted as 200, but sort=bogus gives 500 (see escalation 2026-12-02T1900).",
-    "2026-12-03: brand/category create+update not guarded (see escalation 2026-12-03T0700). Invoice privacy ACs (401 anon, 404 foreign/unknown id) held in probing. Browser UI pass skipped: chromium headless shell missing in sandbox."
+    "2026-12-03: brand/category create+update not guarded (see escalation 2026-12-03T0700). Invoice privacy ACs (401 anon, 404 foreign/unknown id) held in probing. Browser UI pass skipped: chromium headless shell missing in sandbox.",
+    "2026-12-04: product update unguarded (see escalation 2026-12-04T0700). Anonymous /checkout with empty cart: console TypeError reading cart_items. Repo Playwright expects chromium-1255 but sandbox has /opt/pw-browsers/chromium (use executablePath)."
   ]
 }
