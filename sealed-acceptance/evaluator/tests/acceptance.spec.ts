@@ -25,6 +25,24 @@ test.describe('REQ-101', () => {
     await page.locator('[data-test="password"]').fill('Not-the-password-1!');
     await page.locator('[data-test="login-submit"]').click();
     await expect(page.getByText('Invalid email or password')).toBeVisible();
+    // The message must stay visible, not merely flash: sample it for about a second and fail if it is ever hidden.
+    const hiddenSamples = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let hidden = 0;
+          let n = 0;
+          const timer = setInterval(() => {
+            const el = [...document.querySelectorAll('.help-block, .alert')].find((e) => /Invalid email or password/.test(e.textContent || ''));
+            const box = el?.getBoundingClientRect();
+            if (!el || !box || box.width === 0 || box.height === 0 || getComputedStyle(el).visibility === 'hidden') hidden++;
+            if (++n >= 50) {
+              clearInterval(timer);
+              resolve(hidden);
+            }
+          }, 20);
+        }),
+    );
+    expect(hiddenSamples, 'the error message was hidden in some samples').toBe(0);
     await expect(page).toHaveURL(/\/auth\/login$/);
     await expect(page.locator('[data-test="nav-menu"]')).toHaveCount(0);
   });
