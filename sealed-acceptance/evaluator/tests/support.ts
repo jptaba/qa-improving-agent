@@ -115,6 +115,7 @@ export async function checkoutWithCard(page: Page): Promise<string> {
   const finish = page.locator('[data-test="finish"]');
   await finish.click();
   await expect(page.getByText('Payment was successful')).toBeVisible();
+  await expect(finish).toBeEnabled();
   await finish.click();
   const done = page.getByText(/Thanks for your order! Your invoice number is INV-/);
   await expect(done).toBeVisible();
