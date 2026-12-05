@@ -1,0 +1,45 @@
+type: aut_bug
+requirement_id: REQ-160
+status: open
+raised: 2026-12-05
+test: none (found by the nightly explorer, API probing and UI pass)
+
+summary: |
+  Two more endpoints answer 500 with a full PHP stack trace (file paths,
+  vendor classes) for ordinary bad input, like the open login escalation
+  2026-12-01T0700.
+
+  Steps to reproduce (API http://localhost:8091):
+  1. GET /products/zzz/related (or any unknown or non-existent product id)
+     -> 500, JSON body with "message": "Product with ID zzz not found",
+     "exception", "file": "/var/www/app/Services/ProductService.php",
+     "line": 124 and a "trace" array. A 404 is what GET /products/zzz
+     itself answers for the same id.
+  2. In the UI open http://localhost:4200/product/zzz: the page shows only
+     "Related products", no not-found message, and the browser console logs
+     "Failed to load resource ... 500" caused by step 1.
+  3. GET /users/refresh with no Authorization header
+     -> 500 with exception Tymon\JWTAuth\Exceptions\JWTException
+     "Token could not be parsed from the request." plus file paths and
+     trace. Expected 401 like GET /users/me gives without a token.
+
+  REQ-160 only covers GET /products, so no requirement says what these
+  should return. Decision needed: should unknown ids answer 404 and a
+  missing token answer 401, with no debug output in the body?
+  (Likely APP_DEBUG=true in the Toolshop image; can be reported upstream
+  to Toolshop, not fixed here.)
+
+  Other observations, no requirement covers them:
+  - Anonymous GET /carts/{id} returns the cart contents to anyone who
+    knows the id (ids are ULIDs, so hard to guess).
+  - /products?page=99999999999999999999 silently returns page 1.
+  - Console TypeError "reading 'cart_items'" on /checkout with no cart
+    is already noted in the proposed app model.
+
+evidence: |
+  API responses captured by /tmp probe scripts in the explorer session;
+  no trace file.
+
+answer:
+  decision:            # file_upstream | ignore | needs_requirement
+  notes: |
