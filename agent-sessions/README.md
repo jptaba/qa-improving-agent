@@ -2,7 +2,7 @@
 
 One JSON record per cloud-agent run (`<YYYY-MM-DD>T<HHMM>-<role>.json`; older records are `<YYYY-MM-DD>-<role>.json`), written by `scripts/agent-session/record.mjs`
 as the agent's last step and merged through its own small PR (`session/<date>-<role>`, label `agent-authored`).
-The nightly report (`reports/latest/trace-report.html`) shows the last 14 days in its **Agents** section, including token usage per role, new tokens per run, tokens per PR opened and runs over budget (more than twice their role's median).
+The nightly report (https://jptaba.github.io/qa-improving-agent/) shows the last 14 days in its **Agents** section, including token usage per role, new tokens per run, tokens per PR opened and runs over budget (more than twice their role's median).
 
 | Field | Source |
 | --- | --- |

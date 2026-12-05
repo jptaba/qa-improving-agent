@@ -1,16 +1,14 @@
 name: test-report
 
-# Every night, runs the suite on main and commits the standalone HTML report to reports/latest/trace-report.html
-# through a PR (branch report/latest, labelled agent-authored so it merges itself once the required checks pass).
-# Only the HTML is committed; the Playwright traces it links to for failed tests are in the run's artifact.
-# The report also has a Health section (the last 14 nightly canary scorecards, aggregate numbers only) and an
+# Every night, runs the suite on main and publishes the standalone HTML report to GitHub Pages:
+# https://jptaba.github.io/qa-improving-agent/ (it opens straight in the browser).
+# The report also has a Health section (the last 14 nightly canary scorecards, aggregate numbers only), an
 # Agents section (agent-sessions/*.json, written by each cloud agent at the end of its run), and a Stories section
 # (harness/reporters/story-data.mjs: per requirement, every step from the requirement to the canary catching its
 # planted bugs, with agent time, tokens and CI run and job times).
+# The Playwright traces for failed tests are in the run's test-report artifact, not on Pages.
 #
-# Needs the repository secret REPORT_TOKEN: a fine-grained token for this repo with Contents and Pull requests
-# read/write. GitHub's built-in token can't be used: PRs it opens don't start the required checks, so they could
-# never merge.
+# No secret needed: GitHub's built-in token deploys to Pages. Needs Pages enabled with source "GitHub Actions".
 on:
   schedule:
     - cron: '30 9 * * *' # after the nightly canary (06:17) and the agents (06:00, 07:00, 08:00)
@@ -30,18 +28,9 @@ jobs:
   report:
     runs-on: ubuntu-latest
     steps:
-      - name: Check the token is set
-        env:
-          REPORT_TOKEN: ${{ secrets.REPORT_TOKEN }}
-        run: |
-          if [ -z "$REPORT_TOKEN" ]; then
-            echo "::error::Repository secret REPORT_TOKEN is not set (see the comment at the top of test-report.yml)."
-            exit 1
-          fi
       - uses: actions/checkout@v4
         with:
           ref: main
-          token: ${{ secrets.REPORT_TOKEN }}
           fetch-depth: 0 # Stories need the full history of requirement, test and escalation files
       - uses: ./.github/actions/toolshop
       - name: Suite (the report is published whether it passes or fails)
@@ -64,37 +53,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node harness/reporters/story-data.mjs --out stories.json --scorecards canary-cards --sessions agent-sessions
-      - name: Build reports/latest/trace-report.html
+      - name: Build the report
         run: >-
-          node harness/reporters/build-trace-report.mjs --out reports/latest/trace-report.html
+          node harness/reporters/build-trace-report.mjs --out site/index.html
           --scorecards canary-cards --sessions agent-sessions --stories stories.json reports/trace-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: test-report
           path: |
+            site/
             reports/
             test-results/**/trace.zip
           retention-days: 30
-      - name: Open or update the report PR
-        env:
-          GH_TOKEN: ${{ secrets.REPORT_TOKEN }}
-          OUTCOME: ${{ steps.suite.outcome }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          if git diff --quiet -- reports/latest/ && [ -z "$(git status --porcelain reports/latest/)" ]; then
-            echo "Report unchanged."; exit 0
-          fi
-          SHA=$(git rev-parse --short HEAD)
-          DAY=$(date -u +%Y-%m-%d)
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B report/latest
-          git add reports/latest/trace-report.html
-          git commit -m "Test report $DAY (main $SHA, suite $OUTCOME)"
-          git push --force origin report/latest
-          BODY="Nightly test report for main at $SHA: the suite **$OUTCOME**. Only reports/latest/ changes. Traces for failed tests: $RUN_URL"
-          if [ "$(gh pr list --head report/latest --state open --json number --jq length)" = "0" ]; then
-            gh pr create --base main --head report/latest --title "Test report $DAY" --body "$BODY" --label agent-authored
-          else
-            gh pr edit report/latest --title "Test report $DAY" --body "$BODY"
-          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+
+  publish:
+    needs: report
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # deploy to GitHub Pages
+      id-token: write # required by deploy-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
