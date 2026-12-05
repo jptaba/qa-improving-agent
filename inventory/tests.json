@@ -91,6 +91,104 @@
       "criterion": "AC1+AC2: Login, Register and Contact match approved screenshots",
       "test": "tests/visual/toolshop-pages.spec.ts",
       "status": "pending-review"
+    },
+    {
+      "id": "T-0101-04",
+      "requirement_id": "REQ-101",
+      "criterion": "AC1: menu shows first AND last name of the signed-in customer",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-05",
+      "requirement_id": "REQ-101",
+      "criterion": "AC1: signed-in state survives a reload of My account",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-06",
+      "requirement_id": "REQ-101",
+      "criterion": "AC1 (API): correct credentials return 200 and a token",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-07",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2: a different password is refused and does not sign in",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-08",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2: right password plus one extra character is refused",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-09",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2: right password minus its last character is refused",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-10",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2: right password in another letter case is refused",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-11",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2: empty password is refused and does not sign in",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-12",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2: correct password still signs in after a wrong attempt",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-13",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2 (API): wrong password gets 401 and no token",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-14",
+      "requirement_id": "REQ-101",
+      "criterion": "AC2: unknown email is refused with the same message",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-15",
+      "requirement_id": "REQ-101",
+      "criterion": "AC3: empty email shows \"Email is required\", no name in menu, My account unreachable",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-16",
+      "requirement_id": "REQ-101",
+      "criterion": "AC3: empty email and empty password shows \"Email is required\"",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
+    },
+    {
+      "id": "T-0101-17",
+      "requirement_id": "REQ-101",
+      "criterion": "AC3: \"Email is required\" clears once an email is entered",
+      "test": "tests/generated/REQ-101-sign-in-gaps.spec.ts",
+      "status": "pending-review"
     }
   ]
 }
