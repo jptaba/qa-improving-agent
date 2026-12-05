@@ -1,7 +1,8 @@
 # reports/latest/
 
-`trace-report.html` is the standalone HTML report of the most recent nightly suite run on `main`
-(written by `.github/workflows/test-report.yml`, which updates it through a PR each night).
+The nightly report is no longer committed here. It is published to GitHub Pages every night at 09:30 UTC by
+`.github/workflows/test-report.yml`:
 
-GitHub shows HTML files as source. To read it, download the file (Raw → save) and open it in a browser.
-Traces for failed tests are in the matching `test-report` run artifact, not in the repo.
+**https://jptaba.github.io/qa-improving-agent/**
+
+Each night's copy, with the Playwright traces for failed tests, is also in that run's `test-report` artifact.
