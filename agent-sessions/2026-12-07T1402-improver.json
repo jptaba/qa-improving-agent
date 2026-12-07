@@ -1,0 +1,27 @@
+{
+  "role": "improver",
+  "outcome": "blocked",
+  "started_at": "2026-12-07T14:01:25.249Z",
+  "ended_at": "2026-12-07T14:02:11.587Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 7
+  },
+  "tool_errors": 1,
+  "tokens": {
+    "input": 14,
+    "output": 1733,
+    "cache_read": 362118,
+    "cache_write": 30701
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No change proposed: failures.jsonl empty, Docker daemon unavailable and CI scorecard download blocked by proxy, so no BEFORE scorecard.",
+  "blockers": [
+    "Docker daemon not running; scorecard artifact download 403 from agent proxy"
+  ]
+}
