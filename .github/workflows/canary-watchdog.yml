@@ -1,0 +1,33 @@
+name: canary-watchdog
+
+# GitHub sometimes starts the nightly canary (qa.yml, cron 06:17 UTC) many hours late or drops it altogether
+# (2026-12-07 never ran). This checks twice a day and, if no nightly canary has started on main since 00:00 UTC,
+# starts one with workflow_dispatch. The built-in token may start workflow_dispatch runs, so no secret is needed.
+# The report (test-report.yml) and Stories count these dispatched runs on main as nightly runs.
+on:
+  schedule:
+    - cron: '43 11 * * *'
+    - cron: '43 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write # start qa.yml
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the canary if today's has not started
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TODAY=$(date -u +%Y-%m-%d)
+          N=$(gh run list -R "$GITHUB_REPOSITORY" --workflow qa.yml --branch main --limit 40 --json event,createdAt \
+            --jq "[.[] | select((.event == \"schedule\" or .event == \"workflow_dispatch\") and (.createdAt | startswith(\"$TODAY\")))] | length")
+          if [ "$N" != "0" ]; then
+            echo "A nightly canary already started today ($N run(s)); nothing to do."
+          else
+            echo "No nightly canary on main today; starting one."
+            gh workflow run qa.yml -R "$GITHUB_REPOSITORY" --ref main
+          fi

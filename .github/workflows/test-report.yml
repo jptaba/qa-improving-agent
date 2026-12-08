@@ -10,8 +10,15 @@ name: test-report
 #
 # No secret needed: GitHub's built-in token deploys to Pages. Needs Pages enabled with source "GitHub Actions".
 on:
+  # Runs as soon as a nightly canary on main finishes (scheduled, or started by canary-watchdog.yml), so the report
+  # shows that night's canary. GitHub has been starting scheduled runs hours late or not at all, so the cron below
+  # stays as a fallback.
+  workflow_run:
+    workflows: [qa]
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: '30 9 * * *' # after the nightly canary (06:17) and the agents (06:00, 07:00, 08:00)
+    - cron: '30 9 * * *' # fallback; the agents run at 06:00, 07:00, 08:00
   workflow_dispatch:
 
 permissions:
@@ -22,10 +29,14 @@ permissions:
 
 concurrency:
   group: test-report
-  cancel-in-progress: true
+  cancel-in-progress: false # a newer request waits for the running one instead of killing it
 
 jobs:
   report:
+    # From workflow_run: only after a nightly canary (scheduled or the watchdog's dispatch), not after PR runs.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,12 +51,12 @@ jobs:
         env:
           BASE_URL: http://localhost:4200
           PW_VISUAL: '1'
-      - name: Nightly canary scorecards (last 14)
+      - name: Nightly canary scorecards (last 14, scheduled or watchdog runs on main)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p canary-cards
-          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow qa.yml --event schedule --branch main --limit 14 --json databaseId --jq '.[].databaseId'); do
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow qa.yml --branch main --limit 60 --json databaseId,event             --jq '[.[] | select(.event == "schedule" or .event == "workflow_dispatch")][:14][].databaseId'); do
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n scorecard -D "canary-cards/$id" >/dev/null 2>&1 || echo "run $id has no scorecard"
           done
       - name: Stories (requirement to caught bug, step by step)

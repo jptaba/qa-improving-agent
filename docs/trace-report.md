@@ -30,8 +30,9 @@ Every Playwright run writes `reports/trace-report.html`. It is a single file wit
 - **CI:** the `trace-report` job merges both e2e shards into one report. Download the **trace-report** artifact from the run, unzip it and open `trace-report.html`. The Playwright traces it links to are in the same zip.
 - **Merging by hand:** `node harness/reporters/build-trace-report.mjs --out merged.html --dir <folder with trace-report*.json files>`.
 
-- **Latest, online:** https://jptaba.github.io/qa-improving-agent/, published to GitHub Pages every night at
-  09:30 UTC by `.github/workflows/test-report.yml` (built-in token, no secret). It opens straight in the browser.
+- **Latest, online:** https://jptaba.github.io/qa-improving-agent/, published to GitHub Pages by
+  `.github/workflows/test-report.yml` (built-in token, no secret) as soon as each nightly canary finishes, with a
+  09:30 UTC fallback. `.github/workflows/canary-watchdog.yml` starts the canary itself if GitHub drops the schedule. It opens straight in the browser.
 - **With the extra sections by hand:** add `--scorecards <folder with canary latest.json files>` and/or
   `--sessions agent-sessions` to the merge command, and for Stories first run
   `node harness/reporters/story-data.mjs --out stories.json --scorecards <same folder>` (needs `gh auth login` or a
