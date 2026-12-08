@@ -37,6 +37,9 @@ export const ACTOR_BY_BRANCH = [
   [/^report\/latest$/, 'report-bot'],
 ];
 export const actorOf = (ref) => ACTOR_BY_BRANCH.find(([re]) => re.test(ref ?? ''))?.[1] ?? 'person';
+
+// A nightly canary run: the scheduled one, or one the canary watchdog started on main when GitHub dropped the schedule.
+export const isNightly = (r) => r.event === 'schedule' || (r.event === 'workflow_dispatch' && r.head_branch === 'main');
 export const prFromSubject = (s) => Number((s.match(/\(#(\d+)\)\s*$/) ?? s.match(/Merge pull request #(\d+)/) ?? [])[1]) || null;
 
 /** Per-requirement canary numbers of one scorecard: counts and seconds only, never fault ids. */
@@ -282,7 +285,7 @@ export function buildStories(input) {
     delete w.durations;
   }
   const nightly = runs
-    .filter((r) => r.name === 'qa' && r.event === 'schedule')
+    .filter((r) => r.name === 'qa' && isNightly(r))
     .map((r) => runEntry(r, jobsByRun.get(r.id)))
     .sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)));
 

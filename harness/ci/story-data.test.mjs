@@ -34,6 +34,8 @@ function fixture() {
     run(3, 'harness/thing', '2026-12-01T09:00:00Z', '2026-12-01T09:12:00Z'),
     run(4, 'owner/move', '2026-11-30T09:00:00Z', '2026-11-30T09:40:00Z'),
     run(5, 'main', '2026-12-02T02:00:00Z', '2026-12-02T02:20:00Z', { event: 'schedule' }),
+    run(6, 'main', '2026-12-03T12:00:00Z', '2026-12-03T12:20:00Z', { event: 'workflow_dispatch' }), // the watchdog's stand-in
+    run(7, 'feature/x', '2026-12-03T13:00:00Z', '2026-12-03T13:20:00Z', { event: 'workflow_dispatch' }), // not nightly
   ];
   const jobsByRun = new Map([[1, [{ name: 'e2e (1)', conclusion: 'success', started_at: '2026-12-01T07:10:00Z', completed_at: '2026-12-01T07:15:00Z' }, { name: 'e2e (2)', conclusion: 'success', started_at: '2026-12-01T07:10:00Z', completed_at: '2026-12-01T07:18:00Z' }]]]);
   const sessions = [
@@ -94,8 +96,8 @@ test('work outside stories is still counted: harness, bookkeeping, agents with n
   assert.equal(d.groups['harness and other'].prs, 1);
   assert.equal(d.groups.bookkeeping.prs, 1);
   assert.equal(d.groups['agents with no story'].sessions, 1);
-  assert.equal(d.workflows.qa.runs, 5);
-  assert.equal(d.nightly.length, 1);
+  assert.equal(d.workflows.qa.runs, 7);
+  assert.equal(d.nightly.length, 2); // scheduled + watchdog on main; a dispatch on another branch is not nightly
 });
 
 test('the blind author stays sealed and no fault detail reaches the report', () => {
