@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -95,7 +95,9 @@
     "GET /carts/{id} readable anonymously",
     "PUT /invoices/{id} validates billing fields (customer token)",
     "POST /invoices accepts the same cart_id repeatedly and from different customers; cart is not emptied server-side (see escalation 2026-12-06T0700)",
-    "GET /status (version info), GET /docs (OpenAPI JSON), GET /api/documentation (Swagger UI)"
+    "GET /status (version info), GET /docs (OpenAPI JSON), GET /api/documentation (Swagger UI)",
+    "POST /users/forgot-password (200 {success:true} for known email, 422 'selected email is invalid' for unknown: account enumeration)",
+    "GET /images (200, public list of product images); POST /messages stores markup unchanged"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
