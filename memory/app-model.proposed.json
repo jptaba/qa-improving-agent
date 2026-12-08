@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -93,7 +93,11 @@
     "GET /products/{id}/related (unknown or non-numeric id gives 500 with stack trace)",
     "GET /users/refresh without token (500 with stack trace, expected 401)",
     "GET /carts/{id} readable anonymously",
-    "PUT /invoices/{id} validates billing fields (customer token)"
+    "PUT /invoices/{id} validates billing fields (customer token)",
+    "POST /invoices accepts the same cart_id repeatedly and from different customers; cart is not emptied server-side (see escalation 2026-12-06T0700)",
+    "GET /status (version info), GET /docs (OpenAPI JSON), GET /api/documentation (Swagger UI)",
+    "POST /users/forgot-password (200 {success:true} for known email, 422 'selected email is invalid' for unknown: account enumeration)",
+    "GET /images (200, public list of product images); POST /messages stores markup unchanged"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
@@ -104,6 +108,7 @@
     "2026-12-02 (evening run): sort=name,bogus is accepted as 200, but sort=bogus gives 500 (see escalation 2026-12-02T1900).",
     "2026-12-03: brand/category create+update not guarded (see escalation 2026-12-03T0700). Invoice privacy ACs (401 anon, 404 foreign/unknown id) held in probing. Browser UI pass skipped: chromium headless shell missing in sandbox.",
     "2026-12-04: product update unguarded (see escalation 2026-12-04T0700). Anonymous /checkout with empty cart: console TypeError reading cart_items. Repo Playwright expects chromium-1255 but sandbox has /opt/pw-browsers/chromium (use executablePath).",
-    "2026-12-05: related/refresh 500 stack traces (see escalation 2026-12-05T0700). Docker daemon started with dockerd; UI pass of all model routes OK; /product/zzz triggers the related 500 in the browser console. Registration validation (18+ dob, password rules, 40-char names, 409 duplicate email) behaved sensibly."
+    "2026-12-05: related/refresh 500 stack traces (see escalation 2026-12-05T0700). Docker daemon started with dockerd; UI pass of all model routes OK; /product/zzz triggers the related 500 in the browser console. Registration validation (18+ dob, password rules, 40-char names, 409 duplicate email) behaved sensibly.",
+    "2026-12-06: Docker started with dockerd; API probing only (users/carts/invoices/payment/search edge cases). New: cart reuse across invoices. Login with array values still 500 (already escalated 2026-12-01T0700)."
   ]
 }
