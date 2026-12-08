@@ -1,0 +1,41 @@
+type: aut_bug
+requirement_id: REQ-180
+status: open
+raised: 2026-12-06
+test: none (found by the nightly explorer, API probing)
+
+summary: |
+  The same cart can be turned into any number of invoices, by different
+  customers, and the server never empties it after an order.
+
+  REQ-180 AC1 says checkout creates exactly one invoice for that cart; AC2
+  says the cart is emptied once the order is confirmed. At API level
+  neither holds: POST /invoices neither checks whether the cart was
+  already invoiced nor clears it. Repeating the call (a retry, a double
+  click, a replayed request) books another order each time.
+
+  Steps to reproduce (API http://localhost:8091):
+  1. Register customers A and B (POST /users/register) and log in both.
+  2. POST /carts {} -> cart id (no login needed). POST /carts/{id}
+     {"product_id": <any product id>, "quantity": 1}.
+  3. As A: POST /invoices with billing fields from GET /postcode-lookup
+     (country NL, postcode 1234AB), payment_method cash-on-delivery,
+     payment_details {}, cart_id {id} -> 201.
+  4. As B: the same body with the same cart_id -> 201 (another invoice,
+     for B, built from A's cart).
+  5. As A again: same body -> 201. GET /invoices as A now lists 2 invoices
+     for one cart.
+  6. GET /carts/{id} (anonymous) -> 200 and cart_items still holds the item.
+
+  Expected (REQ-180): one invoice per cart, cart emptied after the order,
+  and a cart should not be usable by someone else.
+  Toolshop is third-party: can be reported upstream, not fixed here.
+  Related but different: escalation 2026-11-24T1400 (UI double submit, done).
+
+evidence: |
+  Throwaway script /tmp/x/r.mjs (not kept). Results: 201, 201, 201, then
+  GET /invoices total 2 for customer A; cart still has 1 item.
+
+answer:
+  decision:   # a) report upstream  b) not a bug for this harness
+  notes: |
