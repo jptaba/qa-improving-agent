@@ -1,0 +1,27 @@
+{
+  "role": "improver",
+  "outcome": "no_changes",
+  "started_at": "2026-12-08T23:05:24.772Z",
+  "ended_at": "2026-12-08T23:06:01.681Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 10
+  },
+  "tool_errors": 1,
+  "tokens": {
+    "input": 13,
+    "output": 2430,
+    "cache_read": 366521,
+    "cache_write": 31516
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No change: failures.jsonl empty, no PR failures; latest nightly canary failed but its details are not reachable without reading fault-level scorecard data.",
+  "blockers": [
+    "Docker unavailable; canary job logs/artifacts not reachable or off-limits"
+  ]
+}
