@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -97,7 +97,11 @@
     "POST /invoices accepts the same cart_id repeatedly and from different customers; cart is not emptied server-side (see escalation 2026-12-06T0700)",
     "GET /status (version info), GET /docs (OpenAPI JSON), GET /api/documentation (Swagger UI)",
     "POST /users/forgot-password (200 {success:true} for known email, 422 'selected email is invalid' for unknown: account enumeration)",
-    "GET /images (200, public list of product images); POST /messages stores markup unchanged"
+    "GET /images (200, public list of product images); POST /messages stores markup unchanged",
+    "POST /invoices does not validate payment_details (expired card '01/2020', number '1' give 201; see escalation 2026-12-10T0700) and accepts an empty cart (total 0; see 2026-12-10T0701)",
+    "GET /products?page=-1 or page=abc silently returns page 1; page beyond last returns empty data with 200",
+    "GET /products/search with missing, empty or quote-only q returns 200 with empty data",
+    "DELETE /carts/{id}/product/{pid} (204)"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
