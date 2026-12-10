@@ -1,0 +1,32 @@
+type: aut_bug
+requirement_id: REQ-180
+status: open
+raised: 2026-12-10
+test: none yet (found by the nightly explorer)
+
+summary: |
+  POST /invoices creates a zero-total order for an empty cart.
+  A customer who posts a cart that has no items (a fresh POST /carts)
+  gets 201 and an invoice with total 0 and no invoice lines. It shows up
+  in GET /invoices as a real order. REQ-180 AC1 says an invoice is created
+  when the customer completes checkout for a cart; the UI cannot reach
+  this state because checkout needs items, but the API accepts it.
+  Toolshop is third-party: this can be reported upstream, not fixed here.
+  Related: 2026-12-06T0700-cart-reusable-for-many-invoices.yml.
+
+steps: |
+  1. Register a customer and sign in.
+  2. POST /carts with {} and keep the returned id.
+  3. POST /invoices with valid billing (NL 3511AA, Hoppenbrouwerlaan 69,
+     Banholt, Gelderland), payment_method "credit-card", valid card details
+     and that cart_id.
+  4. Observe 201. GET /invoices lists it with total 0, subtotal 0.
+
+evidence: |
+  Node fetch script run against http://localhost:8091 on 2026-12-10:
+  POST /invoices -> 201 INV-2026000008; GET /invoices shows total 0.
+
+answer:
+  decision:   # a) add an AC to REQ-180: an empty cart is refused (422)
+              # b) out of scope
+  notes: |
