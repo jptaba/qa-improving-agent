@@ -1,0 +1,34 @@
+type: unclear_requirement
+requirement_id: REQ-190
+status: open
+raised: 2026-12-11
+test: none yet (found by the nightly explorer)
+
+summary: |
+  GET /users/search lets any signed-in customer list other customers' personal data.
+  A plain customer token gets 200 with every registered user: first and last
+  name, email, date of birth, phone, full address and created_at. GET /users
+  (the plain list) correctly returns 403 for a customer, and GET /users/{id}
+  of another user returns 404, so the search route looks like a missing
+  authorization check. No requirement covers user-data privacy (REQ-190
+  covers invoices only), hence unclear_requirement: please decide whether a
+  requirement is needed. Toolshop is third-party: this can be reported
+  upstream, not fixed here.
+
+steps: |
+  1. Register two customers (long random passwords) and sign in as one.
+  2. GET /users/search?q=a with that customer's bearer token.
+  3. Observe 200 with a paginated list (total 6 in a fresh stack) that includes
+     the seeded customers and the other customer: email, dob, phone, address.
+  4. For comparison: GET /users -> 403, GET /users/<other id> -> 404, and
+     GET /users/search without a token -> 401.
+
+evidence: |
+  Node fetch script run against http://localhost:8091 on 2026-12-11:
+  customer token -> GET /users/search?q=a 200, total 6, keys
+  id,provider,first_name,last_name,phone,dob,email,totp_enabled,created_at,address.
+
+answer:
+  decision:   # a) add a requirement: only admins may search users (403 for customers)
+              # b) not a bug, close
+  notes: |
