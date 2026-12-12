@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added. Run 2026-12-12 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -103,7 +103,9 @@
     "GET /products/search with missing, empty or quote-only q returns 200 with empty data",
     "DELETE /carts/{id}/product/{pid} (204)",
     "GET /users/search?q= (200 for any customer with all users' PII; 401 anonymous; see escalation 2026-12-11T0700)",
-    "POST /users/login locks the account after 3 wrong passwords (423 'Account locked'), also for the correct password afterwards"
+    "POST /users/login locks the account after 3 wrong passwords (423 'Account locked'), also for the correct password afterwards",
+    "POST /users/register accepts phone 'abc' (201; see escalation 2026-12-12T0700); email uniqueness is case-insensitive (409)",
+    "POST /payment/check: card number format NNNN-NNNN-NNNN-NNNN, expiration m/Y (current month rejected: 'must be a date after today'; 12/9999 accepted), cvv 3-4 digits; GET/PUT 405; payment_method array gives 200"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
@@ -116,6 +118,7 @@
     "2026-12-04: product update unguarded (see escalation 2026-12-04T0700). Anonymous /checkout with empty cart: console TypeError reading cart_items. Repo Playwright expects chromium-1255 but sandbox has /opt/pw-browsers/chromium (use executablePath).",
     "2026-12-05: related/refresh 500 stack traces (see escalation 2026-12-05T0700). Docker daemon started with dockerd; UI pass of all model routes OK; /product/zzz triggers the related 500 in the browser console. Registration validation (18+ dob, password rules, 40-char names, 409 duplicate email) behaved sensibly.",
     "2026-12-06: Docker started with dockerd; API probing only (users/carts/invoices/payment/search edge cases). New: cart reuse across invoices. Login with array values still 500 (already escalated 2026-12-01T0700).",
-    "2026-12-11: Docker started with dockerd; API probing of user/message/payment/product edge cases. New: customer can search all users. Other-user GET/PUT/DELETE guarded (404/422/403)."
+    "2026-12-11: Docker started with dockerd; API probing of user/message/payment/product edge cases. New: customer can search all users. Other-user GET/PUT/DELETE guarded (404/422/403).",
+    "2026-12-12: Docker started with dockerd; API probing of registration, payment-check formats, cart quantity and product filters. Only new item: non-numeric phone accepted. Filters with bad values (between, by_brand[], by_category) return 200 empty; per_page is ignored."
   ]
 }
