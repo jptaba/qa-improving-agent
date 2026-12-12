@@ -1,0 +1,25 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-12T07:08:48.114Z",
+  "ended_at": "2026-12-12T07:09:28.614Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 6,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 6
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 12,
+    "output": 2056,
+    "cache_read": 291876,
+    "cache_write": 18180
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work items: main qa run failed only in the canary job (e2e green), no answered escalations, no coverage-gap issues, all requirements have inventory rows.",
+  "blockers": []
+}
