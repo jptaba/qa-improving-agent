@@ -1,0 +1,27 @@
+type: unclear_requirement
+requirement_id: none (nearest: REQ-101 sign-in)
+status: open
+raised: 2026-12-12
+test: none yet (found by the nightly explorer, API probing)
+
+summary: |
+  POST /users/register stores a non-numeric phone number ("abc") without
+  complaint.
+
+  No requirement covers registration field validation. Other fields are
+  validated (dob must be 18+, duplicate email 409 case-insensitively, message
+  lengths), so a phone value of letters looks like a gap. The owner should say
+  whether phone format is meant to be checked. Toolshop is third-party: this
+  can be reported upstream, not fixed here.
+
+evidence: |
+  POST http://localhost:8091/users/register
+  {"first_name":"a","last_name":"b","phone":"abc","dob":"1990-01-01",
+   "address":{...valid...},"email":"<new>","password":"<long random>"}
+  -> 201 with "phone":"abc"
+  Control: dob 2999-01-01 -> 422 "Customer must be 18 years old."
+
+# decision options: report_upstream | accept_as_is | add_requirement
+answer:
+  decision:
+  notes: |
