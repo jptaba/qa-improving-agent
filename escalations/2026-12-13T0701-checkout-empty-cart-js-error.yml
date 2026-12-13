@@ -1,0 +1,27 @@
+type: unclear_requirement
+requirement_id: none (nearest: REQ-150 cart total)
+status: open
+raised: 2026-12-13
+test: none yet (found by the nightly explorer, browser pass)
+
+summary: |
+  Opening /checkout with no cart throws a TypeError in the page.
+
+  A fresh browser session that goes straight to /checkout (no product
+  added) logs "TypeError: Cannot read properties of null (reading
+  'cart_items')" twice in the console (CartComponent template and the
+  checkout subscription). The page still renders, so the impact is unclear.
+  REQ-150 covers the cart total only with items. The owner should say
+  whether an empty-cart checkout must show a friendly empty state. Toolshop
+  is third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  Playwright (chromium), new context, no cookies/storage:
+  goto http://localhost:4200/checkout -> HTTP 200, console errors:
+  "ERROR TypeError: Cannot read properties of null (reading 'cart_items')
+   at CartComponent_Template" and "... at Object.next (/checkout...)".
+
+# decision options: report_upstream | accept_as_is | add_requirement
+answer:
+  decision:
+  notes: |
