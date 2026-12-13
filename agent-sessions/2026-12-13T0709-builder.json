@@ -1,0 +1,25 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-13T07:08:46.042Z",
+  "ended_at": "2026-12-13T07:09:16.003Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 9
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 14,
+    "output": 2410,
+    "cache_read": 380057,
+    "cache_write": 28395
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work items: no coverage-gap issue, no answered escalations, all requirements have tests; main's only red is the sealed evaluator TNR in the canary (e2e green).",
+  "blockers": []
+}
