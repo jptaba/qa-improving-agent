@@ -1,0 +1,27 @@
+{
+  "role": "improver",
+  "outcome": "no_changes",
+  "started_at": "2026-12-14T14:00:58.463Z",
+  "ended_at": "2026-12-14T14:01:45.038Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 8
+  },
+  "tool_errors": 2,
+  "tokens": {
+    "input": 14,
+    "output": 2640,
+    "cache_read": 355936,
+    "cache_write": 28854
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No change: no PR failures beyond one blind-evaluator run, coverage-gap issue closed, nightly canary step failures on workflow_dispatch runs not analysable without fault-level data, failures.jsonl empty.",
+  "blockers": [
+    "Canary and blind-evaluator details off-limits or unreachable; gh pr/issue list blocked (GraphQL)"
+  ]
+}
