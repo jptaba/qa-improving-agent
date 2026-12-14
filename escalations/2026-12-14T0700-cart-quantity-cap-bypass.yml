@@ -1,0 +1,31 @@
+type: unclear_requirement
+requirement_id: none (nearest: REQ-150 cart total)
+status: open
+raised: 2026-12-14
+test: none yet (found by the nightly explorer, browser pass)
+
+summary: |
+  Repeated "Add to cart" accumulates a line quantity far above the 99 cap.
+
+  The product page clamps the quantity field to 99 and POST /carts/{id}
+  rejects quantity above 99. But adding the same product several times
+  sums the quantities on the server: adding 1, 99, 99 and 5 gave a cart row
+  of 204 units, total $2,886.60 (204 x $14.15), shown without any warning
+  on the checkout Cart step. At the API, a single add with quantity 100
+  answers 404 "Resource not found" (not 422 like other invalid values),
+  and the cart row can still reach 100 or more through the UI.
+  No requirement states a maximum quantity, so the owner should say
+  whether the cap is meant to apply to the row total. Toolshop is
+  third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  Playwright (chromium), fresh context: open a product, add quantity -5
+  (field resets to 1), 1000000 (field clamps to 99), 99, 5 in turn, then
+  open /checkout: row total $2,886.60 for Combination Pliers at $14.15.
+  API: POST /carts/{id} {"product_id":"<id>","quantity":99} -> 200;
+  then {"quantity":100} -> 404 {"message":"Resource not found"}.
+
+# decision options: report_upstream | accept_as_is | add_requirement
+answer:
+  decision:
+  notes: |
