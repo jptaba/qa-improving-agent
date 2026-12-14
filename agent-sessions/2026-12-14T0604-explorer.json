@@ -1,0 +1,27 @@
+{
+  "role": "explorer",
+  "outcome": "pr_opened",
+  "started_at": "2026-12-14T06:00:45.634Z",
+  "ended_at": "2026-12-14T06:04:31.040Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 19,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 20
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 37,
+    "output": 8783,
+    "cache_read": 1105098,
+    "cache_write": 41183
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": "https://github.com/jptaba/qa-improving-agent/pull/93",
+  "requirement_ids": [
+    "REQ-150"
+  ],
+  "summary": "Explored UI and API on local Toolshop, filed one escalation (cart quantity cap bypass) and proposed model notes.",
+  "blockers": []
+}
