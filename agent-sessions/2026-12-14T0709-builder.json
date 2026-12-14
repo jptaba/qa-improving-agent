@@ -1,0 +1,25 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-14T07:08:48.852Z",
+  "ended_at": "2026-12-14T07:09:38.037Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 9,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 10
+  },
+  "tool_errors": 2,
+  "tokens": {
+    "input": 18,
+    "output": 2438,
+    "cache_read": 461444,
+    "cache_write": 20345
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work item: no coverage-gap issues, no answered escalations, all requirements have tests; main's red canary job is the planted-bug check, e2e passed; Docker daemon unavailable so suite not run.",
+  "blockers": []
+}
