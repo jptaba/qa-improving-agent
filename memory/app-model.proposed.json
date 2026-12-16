@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added. Run 2026-12-12 added. Run 2026-12-13 added.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added. Run 2026-12-12 added. Run 2026-12-13 added. Run 2026-12-16 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -107,7 +107,8 @@
     "POST /users/register accepts phone 'abc' (201; see escalation 2026-12-12T0700); email uniqueness is case-insensitive (409)",
     "POST /payment/check: card number format NNNN-NNNN-NNNN-NNNN, expiration m/Y (current month rejected: 'must be a date after today'; 12/9999 accepted), cvv 3-4 digits; GET/PUT 405; payment_method array gives 200",
     "POST /users/change-password does not invalidate tokens issued before the change (see escalation 2026-12-13T0700); GET /users/logout does",
-    "POST /users/register accepts email 'a@localhost' and address.country 'XX' (201); dob must be 18-75; first_name max 40"
+    "POST /users/register accepts email 'a@localhost' and address.country 'XX' (201); dob must be 18-75; first_name max 40",
+    "POST /carts/{id} and DELETE /carts/{id}/product/{pid} work for any customer or anonymously on any cart id (see escalation 2026-12-16T0600)"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
@@ -122,6 +123,7 @@
     "2026-12-06: Docker started with dockerd; API probing only (users/carts/invoices/payment/search edge cases). New: cart reuse across invoices. Login with array values still 500 (already escalated 2026-12-01T0700).",
     "2026-12-11: Docker started with dockerd; API probing of user/message/payment/product edge cases. New: customer can search all users. Other-user GET/PUT/DELETE guarded (404/422/403).",
     "2026-12-12: Docker started with dockerd; API probing of registration, payment-check formats, cart quantity and product filters. Only new item: non-numeric phone accepted. Filters with bad values (between, by_brand[], by_category) return 200 empty; per_page is ignored.",
-    "2026-12-13: /checkout with no cart logs TypeError 'cart_items' of null (see escalation 2026-12-13T0701); /admin anonymous now stays at /admin in the UI; /%00 redirects to /."
+    "2026-12-13: /checkout with no cart logs TypeError 'cart_items' of null (see escalation 2026-12-13T0701); /admin anonymous now stays at /admin in the UI; /%00 redirects to /.",
+    "2026-12-16: Docker started with dockerd (playwright CDN blocked, preinstalled chromium used); API-only probing of carts, messages, users, search with long input. Only new item: carts not bound to an owner. PUT /users with role field ignored (422 on required fields)."
   ]
 }

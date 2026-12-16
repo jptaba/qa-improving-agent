@@ -1,0 +1,36 @@
+type: unclear_requirement
+requirement_id: REQ-150
+status: open
+raised: 2026-12-16
+test: none (found by the nightly explorer, API probing)
+
+summary: |
+  Carts are not tied to an owner: anyone with a cart id can read, change
+  and empty it, signed in as another customer or not signed in at all.
+
+  REQ-150 only talks about what the cart shows. No requirement says who may
+  change a cart, so this is raised as unclear_requirement. Cart ids are
+  unguessable ULIDs, which limits the risk, but a leaked or logged id
+  (URLs, local storage) lets a third party change the quantities that
+  later become an order.
+
+  Steps to reproduce (API http://localhost:8091):
+  1. Register customers A and B, log in both.
+  2. As A: POST /carts -> {id}; POST /carts/{id}
+     {"product_id": <any id>, "quantity": 2} -> 200.
+  3. As B (token of B): GET /carts/{id} -> 200 with A's items;
+     POST /carts/{id} {"product_id": <same id>, "quantity": 5} -> 200.
+  4. As A: GET /carts/{id} -> quantity is now 7.
+  5. With no token at all: POST /carts/{id} (quantity 50) -> 200 and
+     DELETE /carts/{id}/product/{product_id} -> 204.
+
+  Expected: decide whether a cart belongs to the customer who created it
+  (then 403/404 for others) or is intentionally a guest bearer-secret cart.
+  Toolshop is third-party, so this can be reported upstream, not fixed here.
+
+evidence: API responses above, reproduced on 2026-12-16 against the local Docker copy.
+
+# ---- Your reply. Options: aut_bug (treat as defect) | by_design (accept, close) | needs_requirement ----
+answer:
+  decision:
+  notes: |
