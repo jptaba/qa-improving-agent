@@ -1,0 +1,27 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-17T07:08:53.986Z",
+  "ended_at": "2026-12-17T07:09:36.136Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 8
+  },
+  "tool_errors": 2,
+  "tokens": {
+    "input": 14,
+    "output": 1899,
+    "cache_read": 361916,
+    "cache_write": 21841
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "Main green, no answered escalations, coverage-gap issues or untested requirements; could not run the suite (no Docker daemon, public-site run denied).",
+  "blockers": [
+    "No Docker daemon; public Toolshop run not permitted"
+  ]
+}
