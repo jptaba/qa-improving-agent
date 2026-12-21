@@ -1,0 +1,27 @@
+{
+  "role": "improver",
+  "outcome": "pr_opened",
+  "started_at": "2026-12-21T14:01:21.469Z",
+  "ended_at": "2026-12-21T14:02:41.078Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 10,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 11
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 19,
+    "output": 4805,
+    "cache_read": 606674,
+    "cache_write": 46762
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": "https://github.com/jptaba/qa-improving-agent/pull/120",
+  "requirement_ids": [],
+  "summary": "Proposed (for a person) handling nginx 414 noise in the required contract-fuzz check.",
+  "blockers": [
+    "No Docker; canary and blind-evaluator details off limits; gh pr create blocked (GraphQL), used REST"
+  ]
+}
