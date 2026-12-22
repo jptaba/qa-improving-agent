@@ -1,0 +1,25 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-22T07:08:42.243Z",
+  "ended_at": "2026-12-22T07:09:27.057Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 8,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 9
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 16,
+    "output": 1974,
+    "cache_read": 462882,
+    "cache_write": 30298
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work items (main green, no coverage-gap issue, no answered escalations, all requirements have tests); app not runnable (no Docker daemon, public site unreachable) so suite not run.",
+  "blockers": []
+}
