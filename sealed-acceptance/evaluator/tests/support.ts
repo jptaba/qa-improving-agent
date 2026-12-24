@@ -81,8 +81,9 @@ export async function completeBilling(page: Page) {
   await page.locator('[data-test="house_number"]').fill('1');
   // Toolshop completes street, city and state from the postal code; wait for that so it cannot overwrite later edits.
   await expect(page.locator('[data-test="street"]')).not.toHaveValue('');
-  await expect(page.locator('[data-test="city"]')).not.toHaveValue('');
-  await expect(page.locator('[data-test="state"]')).not.toHaveValue('');
+  // The fields start pre-filled with the registered address ('Town', 'CA'), so non-empty is not enough: wait for the lookup's result.
+  await expect(page.locator('[data-test="city"]')).not.toHaveValue(/^(|Town)$/);
+  await expect(page.locator('[data-test="state"]')).not.toHaveValue(/^(|CA)$/);
   await page.locator('[data-test="proceed-3"]').click();
   await expect(page.locator('[data-test="payment-method"]')).toBeVisible();
 }
