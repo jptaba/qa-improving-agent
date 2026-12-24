@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added. Run 2026-12-12 added. Run 2026-12-13 added. Run 2026-12-16 added.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added. Run 2026-12-12 added. Run 2026-12-13 added. Run 2026-12-16 added. Run 2026-12-24 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -77,11 +77,11 @@
     "GET /brands, /categories, /categories/tree, /favorites (auth)",
     "POST /messages (message max 250 chars)",
     "GET /users, /reports/* (customer gets 403)",
-    "OPTIONS /products \u2192 204 Allow: GET, POST, QUERY",
+    "OPTIONS /products → 204 Allow: GET, POST, QUERY",
     "PUT /users/{id} (own id only; other ids 403; duplicate email gives 403 with raw SQL error)",
     "POST /users/change-password (200 {success:true})",
     "POST /carts/{id} quantity must be integer 1..99 (422 otherwise)",
-    "PATCH /products \u2192 405",
+    "PATCH /products → 405",
     "GET /products?sort=<field>,<asc|desc> (unknown sort 'bogus' or sort[]= gives 500)",
     "DELETE /carts/{id} (204 without login)",
     "POST /brands, POST /categories, PUT /brands/{id} (201/200 without admin; POST /brands even anonymous; DELETE guarded 401/403)",
@@ -124,6 +124,7 @@
     "2026-12-11: Docker started with dockerd; API probing of user/message/payment/product edge cases. New: customer can search all users. Other-user GET/PUT/DELETE guarded (404/422/403).",
     "2026-12-12: Docker started with dockerd; API probing of registration, payment-check formats, cart quantity and product filters. Only new item: non-numeric phone accepted. Filters with bad values (between, by_brand[], by_category) return 200 empty; per_page is ignored.",
     "2026-12-13: /checkout with no cart logs TypeError 'cart_items' of null (see escalation 2026-12-13T0701); /admin anonymous now stays at /admin in the UI; /%00 redirects to /.",
-    "2026-12-16: Docker started with dockerd (playwright CDN blocked, preinstalled chromium used); API-only probing of carts, messages, users, search with long input. Only new item: carts not bound to an owner. PUT /users with role field ignored (422 on required fields)."
+    "2026-12-16: Docker started with dockerd (playwright CDN blocked, preinstalled chromium used); API-only probing of carts, messages, users, search with long input. Only new item: carts not bound to an owner. PUT /users with role field ignored (422 on required fields).",
+    "2026-12-24: Docker started with dockerd (playwright CDN blocked, preinstalled chromium used); API probing of invoice ownership (GET/PUT/DELETE/pdf by another customer all 404/405, OK), contact form (message >250 gives inline error, OK), anonymous account/admin routes redirect to /auth/login, /category/hand-tools/hammer and /page-not-found redirect to / (NG04002 logged). New: unknown category slug (/category/nope) renders heading 'Category: Nope' with no products, no not-found message, and a TypeError (reading 'name') in the console; API GET /products?by_category_slug=nope answers 200 with empty data (see escalation 2026-12-24T0600)."
   ]
 }

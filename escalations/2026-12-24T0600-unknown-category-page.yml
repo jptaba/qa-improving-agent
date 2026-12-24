@@ -1,0 +1,33 @@
+type: unclear_requirement
+requirement_id: REQ-160
+status: open
+raised: 2026-12-24
+test: none (found by the nightly explorer)
+
+summary: |
+  Opening a category that does not exist shows a normal-looking page and
+  throws a TypeError in the browser console.
+
+  Steps to reproduce:
+  1. Open http://localhost:4200/category/nope (any unknown slug).
+  2. The heading reads "Category: Nope" (the slug, title-cased) with the
+     usual sort and filter panels, zero products and no "not found" text.
+  3. The browser console logs: TypeError: Cannot read properties of
+     undefined (reading 'name') from products.module-*.js.
+  The API behind it, GET /products?by_category_slug=nope, answers 200
+  with an empty list, so the page cannot tell "empty" from "unknown".
+
+  REQ-160 AC3 only covers unknown product ids (404). No requirement says
+  what an unknown category should do, hence unclear_requirement. Related
+  but separate: the unknown product page (already in the app model) has
+  the same "page shell, no message" pattern.
+  Toolshop is third-party: this can be reported upstream, not fixed here.
+
+evidence: |
+  Playwright console capture during the 2026-12-24 explorer run
+  (throwaway script, no trace file kept).
+
+# ---- Your reply. ----
+answer:
+  decision:              # options: add_requirement | accept_as_is | report_upstream
+  notes: |
