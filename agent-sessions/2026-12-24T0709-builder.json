@@ -1,0 +1,27 @@
+{
+  "role": "builder",
+  "outcome": "blocked",
+  "started_at": "2026-12-24T07:08:47.103Z",
+  "ended_at": "2026-12-24T07:09:31.518Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 9,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 10
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 17,
+    "output": 2371,
+    "cache_read": 416342,
+    "cache_write": 22554
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work items (main green, no coverage-gap issues, no answered escalations, all requirements have tests); could not run the suite because Docker daemon and public Toolshop are unreachable in this sandbox.",
+  "blockers": [
+    "Docker daemon not running; public site blocked by agent proxy"
+  ]
+}
