@@ -1,5 +1,5 @@
 {
-  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added. Run 2026-12-12 added. Run 2026-12-13 added. Run 2026-12-16 added. Run 2026-12-24 added.",
+  "_comment": "Proposed additions from explorer runs 2026-12-01 and 2026-12-02. Merge by human or improver. Run 2026-12-04 added. Run 2026-12-05 added. Run 2026-12-06 added. Run 2026-12-08 added. Run 2026-12-10 added. Run 2026-12-11 added. Run 2026-12-12 added. Run 2026-12-13 added. Run 2026-12-16 added. Run 2026-12-24 added. Run 2026-12-25 added.",
   "routes": [
     {
       "path": "/auth/forgot-password",
@@ -77,11 +77,11 @@
     "GET /brands, /categories, /categories/tree, /favorites (auth)",
     "POST /messages (message max 250 chars)",
     "GET /users, /reports/* (customer gets 403)",
-    "OPTIONS /products → 204 Allow: GET, POST, QUERY",
+    "OPTIONS /products \u2192 204 Allow: GET, POST, QUERY",
     "PUT /users/{id} (own id only; other ids 403; duplicate email gives 403 with raw SQL error)",
     "POST /users/change-password (200 {success:true})",
     "POST /carts/{id} quantity must be integer 1..99 (422 otherwise)",
-    "PATCH /products → 405",
+    "PATCH /products \u2192 405",
     "GET /products?sort=<field>,<asc|desc> (unknown sort 'bogus' or sort[]= gives 500)",
     "DELETE /carts/{id} (204 without login)",
     "POST /brands, POST /categories, PUT /brands/{id} (201/200 without admin; POST /brands even anonymous; DELETE guarded 401/403)",
@@ -108,7 +108,8 @@
     "POST /payment/check: card number format NNNN-NNNN-NNNN-NNNN, expiration m/Y (current month rejected: 'must be a date after today'; 12/9999 accepted), cvv 3-4 digits; GET/PUT 405; payment_method array gives 200",
     "POST /users/change-password does not invalidate tokens issued before the change (see escalation 2026-12-13T0700); GET /users/logout does",
     "POST /users/register accepts email 'a@localhost' and address.country 'XX' (201); dob must be 18-75; first_name max 40",
-    "POST /carts/{id} and DELETE /carts/{id}/product/{pid} work for any customer or anonymously on any cart id (see escalation 2026-12-16T0600)"
+    "POST /carts/{id} and DELETE /carts/{id}/product/{pid} work for any customer or anonymously on any cart id (see escalation 2026-12-16T0600)",
+    "PATCH /users/{id} (also /users/me) answers 403 with the Eloquent model class name in the body (see escalation 2026-12-25T0600); DELETE /users/{id} 403 Forbidden, GET 404"
   ],
   "notes": [
     "Unknown product ids and non-numeric ids return 404 from the API; products?page=-1 and page=abc silently return page 1.",
@@ -125,6 +126,7 @@
     "2026-12-12: Docker started with dockerd; API probing of registration, payment-check formats, cart quantity and product filters. Only new item: non-numeric phone accepted. Filters with bad values (between, by_brand[], by_category) return 200 empty; per_page is ignored.",
     "2026-12-13: /checkout with no cart logs TypeError 'cart_items' of null (see escalation 2026-12-13T0701); /admin anonymous now stays at /admin in the UI; /%00 redirects to /.",
     "2026-12-16: Docker started with dockerd (playwright CDN blocked, preinstalled chromium used); API-only probing of carts, messages, users, search with long input. Only new item: carts not bound to an owner. PUT /users with role field ignored (422 on required fields).",
-    "2026-12-24: Docker started with dockerd (playwright CDN blocked, preinstalled chromium used); API probing of invoice ownership (GET/PUT/DELETE/pdf by another customer all 404/405, OK), contact form (message >250 gives inline error, OK), anonymous account/admin routes redirect to /auth/login, /category/hand-tools/hammer and /page-not-found redirect to / (NG04002 logged). New: unknown category slug (/category/nope) renders heading 'Category: Nope' with no products, no not-found message, and a TypeError (reading 'name') in the console; API GET /products?by_category_slug=nope answers 200 with empty data (see escalation 2026-12-24T0600)."
+    "2026-12-24: Docker started with dockerd (playwright CDN blocked, preinstalled chromium used); API probing of invoice ownership (GET/PUT/DELETE/pdf by another customer all 404/405, OK), contact form (message >250 gives inline error, OK), anonymous account/admin routes redirect to /auth/login, /category/hand-tools/hammer and /page-not-found redirect to / (NG04002 logged). New: unknown category slug (/category/nope) renders heading 'Category: Nope' with no products, no not-found message, and a TypeError (reading 'name') in the console; API GET /products?by_category_slug=nope answers 200 with empty data (see escalation 2026-12-24T0600).",
+    "2026-12-25: Docker started with dockerd (playwright CDN blocked, preinstalled chromium); API probing of products filters, cart quantity validation (all 422 as expected), unsupported methods, long input, messages, favorites. Chromium UI pass was unstable (browser closed mid-run on /contact and /admin), so UI routes were only partly revisited. /products/{id}/reviews is 404. Only new item: PATCH /users model-name leak."
   ]
 }
