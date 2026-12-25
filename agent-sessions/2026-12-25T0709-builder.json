@@ -1,0 +1,25 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-25T07:08:47.066Z",
+  "ended_at": "2026-12-25T07:09:19.169Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 5,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 7
+  },
+  "tool_errors": 1,
+  "tokens": {
+    "input": 10,
+    "output": 1791,
+    "cache_read": 231874,
+    "cache_write": 26166
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work found: main green, no answered escalations, no coverage-gap issues, all requirements have tests; Docker unavailable.",
+  "blockers": []
+}
