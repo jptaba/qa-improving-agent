@@ -1,0 +1,27 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-26T07:08:49.044Z",
+  "ended_at": "2026-12-26T07:09:51.268Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 11,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 12
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 21,
+    "output": 3325,
+    "cache_read": 527810,
+    "cache_write": 25190
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work items (main green, no answered escalations, no coverage-gap issues, all in-scope REQs have tests); suite not runnable here: Docker daemon absent and public Toolshop unreachable.",
+  "blockers": [
+    "No Docker daemon; api.practicesoftwaretesting.com not resolvable from sandbox"
+  ]
+}
