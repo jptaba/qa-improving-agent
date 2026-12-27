@@ -1,0 +1,32 @@
+type: unclear_requirement
+requirement_id: REQ-101
+status: open
+raised: 2026-12-27
+test: none (found by the nightly explorer)
+
+summary: |
+  POST /users/register accepts email addresses that are not valid
+  addresses, while POST /messages rejects them.
+
+  Steps to reproduce:
+  1. POST http://localhost:8091/users/register with a valid body (see
+     skills/fixtures.ts registerCustomer) and "email": "notanemail"
+     (also "a@b", "@@@", "a b@c.com").
+  2. Each answers 201 and creates the account.
+  3. POST /messages with "email": "zzz" answers 422 "The email field
+     must be a valid email address.", so the API validates the format
+     elsewhere but not at registration.
+  Related: the account can never receive mail (forgot password), and
+  junk addresses end up in the customer list.
+
+  REQ-101 only covers sign-in; no requirement says registration must
+  validate the email format. Toolshop is third-party: this can be
+  reported upstream, not fixed here.
+
+evidence: |
+  Reproduced through the API on 2026-12-27 against the local Docker copy
+  (status 201 for all four malformed addresses).
+
+answer:
+  decision:   # a) fine as is  b) add a registration requirement that malformed emails are rejected (422)
+  notes: |
