@@ -1,0 +1,25 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-27T07:08:45.170Z",
+  "ended_at": "2026-12-27T07:09:33.957Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 8
+  },
+  "tool_errors": 1,
+  "tokens": {
+    "input": 14,
+    "output": 1933,
+    "cache_read": 328670,
+    "cache_write": 23609
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work found: main green, no coverage-gap issues, no answered escalations, all requirements have tests; Docker daemon unavailable so suite not run locally.",
+  "blockers": []
+}
