@@ -1,0 +1,25 @@
+{
+  "role": "improver",
+  "outcome": "pr_opened",
+  "started_at": "2026-12-28T14:06:03.040Z",
+  "ended_at": "2026-12-28T14:06:58.216Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 6,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 7
+  },
+  "tool_errors": 2,
+  "tokens": {
+    "input": 12,
+    "output": 3747,
+    "cache_read": 292966,
+    "cache_write": 35927
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": "https://github.com/jptaba/qa-improving-agent/pull/148",
+  "requirement_ids": [],
+  "summary": "Added PB-008 (open PRs via REST) and a proposal on builder sandbox blockers.",
+  "blockers": []
+}
