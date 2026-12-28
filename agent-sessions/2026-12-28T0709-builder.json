@@ -1,0 +1,27 @@
+{
+  "role": "builder",
+  "outcome": "blocked",
+  "started_at": "2026-12-28T07:08:48.008Z",
+  "ended_at": "2026-12-28T07:09:33.829Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 7
+  },
+  "tool_errors": 1,
+  "tokens": {
+    "input": 14,
+    "output": 1731,
+    "cache_read": 327454,
+    "cache_write": 23222
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work items found (no coverage-gap issues, no answered escalations, main green, all reqs have tests); could not run the suite: Docker image pull failed and Playwright browser missing.",
+  "blockers": [
+    "Docker up failed; cdn.playwright.dev blocked by proxy so chromium for project's Playwright version not installable"
+  ]
+}
