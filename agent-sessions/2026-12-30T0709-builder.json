@@ -1,0 +1,27 @@
+{
+  "role": "builder",
+  "outcome": "no_changes",
+  "started_at": "2026-12-30T07:08:48.550Z",
+  "ended_at": "2026-12-30T07:09:37.848Z",
+  "model": "claude-sonnet-5-5",
+  "turns": 7,
+  "subagent_turns": 0,
+  "tool_calls": {
+    "Bash": 7
+  },
+  "tool_errors": 0,
+  "tokens": {
+    "input": 14,
+    "output": 1966,
+    "cache_read": 325551,
+    "cache_write": 23742
+  },
+  "transcript_found": true,
+  "telemetry": null,
+  "pr": null,
+  "requirement_ids": [],
+  "summary": "No work found: main green, no answered escalations, no coverage-gap issues, all requirements have tests; local suite run not possible (no Docker daemon, public site blocked by proxy).",
+  "blockers": [
+    "Docker daemon unavailable and public Toolshop unreachable from sandbox"
+  ]
+}
